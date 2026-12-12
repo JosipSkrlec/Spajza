@@ -1,6 +1,6 @@
 // Simple service worker: the app opens even without internet (e.g. poor signal in the store).
 // It only handles same-origin requests; Google API calls go straight to the network.
-const CACHE = 'spajza-app-v2';
+const CACHE = 'spajza-app-v3';
 
 self.addEventListener('install', () => self.skipWaiting());
 

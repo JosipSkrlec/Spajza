@@ -30,7 +30,7 @@ import { openSharedInventory } from './picker';
 import { ItemCard, wholeQuantity } from './components/ItemCard';
 import { ItemForm, type Draft } from './components/ItemForm';
 import { SettingsPanel } from './components/SettingsPanel';
-import { JoinScreen, LoginScreen, MissingConfig, SetupScreen } from './components/Screens';
+import { JoinScreen, LOGO_URL, LoginScreen, MissingConfig, SetupScreen } from './components/Screens';
 
 interface Snapshot {
   items: Item[];
@@ -369,7 +369,9 @@ function Main() {
   return (
     <div className="app">
       <header className="topbar">
-        <h1>🥕 {APP_NAME}</h1>
+        <h1>
+          <img className="topbar-logo" src={LOGO_URL} alt="" /> {APP_NAME}
+        </h1>
         <div className="topbar-actions">
           <button
             className="icon-btn"

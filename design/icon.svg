@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Spajza app icon: an open cardboard box with groceries and the word "Špajza".
+       Source for public/icon-*.png. The text uses a system font, so render it to PNG
+       (see CLAUDE.md) instead of serving this SVG directly. -->
+  <rect width="512" height="512" rx="112" fill="#2f855a"/>
+
+  <g id="content">
+    <!-- Box interior (back wall) -->
+    <rect x="96" y="168" width="320" height="48" fill="#8a5a2b"/>
+
+    <!-- Groceries sticking out -->
+    <rect x="300" y="86" width="22" height="16" rx="3" fill="#edf2f7"/>
+    <rect x="303" y="98" width="16" height="30" fill="#68d391"/>
+    <rect x="288" y="122" width="46" height="96" rx="12" fill="#68d391"/>
+    <rect x="228" y="120" width="56" height="98" rx="18" fill="#f6e05e" transform="rotate(-14 256 170)"/>
+    <circle cx="176" cy="178" r="38" fill="#e53e3e"/>
+    <path d="M176 142 q4 -18 18 -26" stroke="#5a3a1a" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <ellipse cx="200" cy="124" rx="16" ry="8" fill="#9ae6b4" transform="rotate(-30 200 124)"/>
+    <circle cx="370" cy="150" r="26" fill="#f6ad55"/>
+    <circle cx="370" cy="126" r="3" fill="#5a3a1a"/>
+
+    <!-- Open flaps -->
+    <polygon points="96,212 50,158 220,158 256,212" fill="#e2b077"/>
+    <polygon points="256,212 292,158 462,158 416,212" fill="#e2b077"/>
+
+    <!-- Box front -->
+    <rect x="96" y="208" width="320" height="214" rx="12" fill="#d39656"/>
+    <rect x="96" y="208" width="320" height="16" fill="#b97a3d"/>
+
+    <!-- Label -->
+    <text x="256" y="350" text-anchor="middle" textLength="282" lengthAdjust="spacingAndGlyphs"
+          font-family="'Segoe UI Black', 'Arial Black', sans-serif" font-weight="900" font-size="84"
+          fill="#4a2a10">&#352;pajza</text>
+  </g>
+</svg>

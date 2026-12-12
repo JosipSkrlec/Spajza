@@ -5,6 +5,9 @@ import { openSharedInventory } from '../picker';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+/** App icon: a cardboard box labelled "Špajza" (source: design/icon.svg). */
+export const LOGO_URL = `${import.meta.env.BASE_URL}icon-192.png`;
+
 export function MissingConfig() {
   return (
     <div className="center-screen">
@@ -31,7 +34,7 @@ export function LoginScreen({ ready, error, invited, onSignIn }: LoginProps) {
   return (
     <div className="center-screen">
       <div className="panel">
-        <div className="logo">🥕</div>
+        <img className="logo-img" src={LOGO_URL} alt="" />
         <h1>{APP_NAME}</h1>
         {invited ? (
           <p>
@@ -134,7 +137,7 @@ export function SetupScreen({ email, onConnected, onSignOut }: SetupProps) {
   return (
     <div className="center-screen">
       <div className="panel">
-        <div className="logo">🥕</div>
+        <img className="logo-img" src={LOGO_URL} alt="" />
         <h1>Welcome!</h1>
         {email && <p className="muted small">Signed in as {email}</p>}
 

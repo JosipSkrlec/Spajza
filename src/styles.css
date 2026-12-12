@@ -602,6 +602,16 @@ section.form-actions {
 .logo {
   font-size: 3.5rem;
 }
+.logo-img {
+  width: 88px;
+  height: 88px;
+}
+.topbar-logo {
+  width: 1.6em;
+  height: 1.6em;
+  vertical-align: -0.4em;
+  margin-right: 4px;
+}
 .divider {
   display: flex;
   align-items: center;

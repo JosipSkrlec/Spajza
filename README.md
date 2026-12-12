@@ -1,4 +1,4 @@
-# 🥕 Spajza
+# <img src="public/icon-192.png" alt="" width="40" height="40" align="top" /> Spajza
 
 A web app for tracking the groceries you have at home: photo, expiry date, and a warning when something is about to
 expire. It works on phones and desktops, and on a phone it can be added to the home screen like a regular app.

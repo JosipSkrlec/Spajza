@@ -56,6 +56,10 @@ because the partner may have changed rows.
 share, settings, `APP_NAME`, `CATEGORIES` · `src/photos.ts` compress, save/load photos (batched), cache ·
 `src/picker.ts` Picker + `openSharedInventory` · `src/config.ts` env vars, invite link · `src/App.tsx` main screen ·
 `src/components/` ItemForm, ItemCard, SettingsPanel, Screens (Login/Setup/Join/MissingConfig), Modal ·
+`design/icon.svg` (app icon source: cardboard box labelled "Špajza", an explicit user choice; the Š appears only on
+the icon. It is rendered with headless Chrome to `public/icon-192/512.png`, `icon-maskable-512.png` (full-bleed,
+content scaled 0.8 into the safe zone) and `apple-touch-icon.png`. The text uses a system font (Segoe UI), so only
+the PNGs are served, never the SVG. Re-render them if the SVG changes) ·
 `public/privacy.html` (linked in Google Branding) · `apps-script/Reminder.gs` optional daily email (container-bound
 Apps Script, reads `Items`/`Settings`) · `.github/workflows/deploy.yml` builds with repo **variables**
 `VITE_GOOGLE_CLIENT_ID`, `VITE_GOOGLE_API_KEY` (optional `VITE_SPREADSHEET_ID`) and deploys to Pages.
