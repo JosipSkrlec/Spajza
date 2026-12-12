@@ -1,13 +1,13 @@
 import { CLIENT_ID } from './config';
 
 /**
- * Prijava preko Google Identity Services (token model, sve u browseru, bez servera).
+ * Sign-in via Google Identity Services (token model, entirely in the browser, no server).
  *
- * Scope "drive.file" = app vidi SAMO datoteke koje je sam napravio ili koje je korisnik
- * odabrao u Google Pickeru. Google ga ne smatra osjetljivim, pa app može biti objavljen
- * ("In production") bez verifikacije i bez popisa test korisnika.
+ * The "drive.file" scope means the app ONLY sees files it created itself or that the user
+ * selected in Google Picker. Google does not consider it sensitive, so the app can be published
+ * ("In production") without verification and without a test-user list.
  *
- * Pristupni token vrijedi ~1 sat; nakon toga treba jedan klik na "Prijavi se".
+ * The access token is valid for ~1 hour; after that, one click on "Sign in" is needed.
  */
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const TOKEN_KEY = 'inv.token';
@@ -47,7 +47,7 @@ function persist() {
 
 export class AuthError extends Error {}
 
-/** 403/404 na datoteci: app (za ovog korisnika) nema pristup – treba je odabrati u Pickeru ili je vlasnik nije podijelio. */
+/** 403/404 on a file: the app has no access for this user – it must be selected in the Picker, or the owner has not shared it. */
 export class AccessError extends Error {}
 
 export function accessToken(): string | null {
@@ -79,7 +79,7 @@ function waitForGis(): Promise<GoogleOAuth2> {
     const check = () => {
       const g = (window as any).google?.accounts?.oauth2;
       if (g) resolve(g);
-      else if (Date.now() - started > 15_000) reject(new Error('Google prijava se nije učitala. Provjeri internetsku vezu.'));
+      else if (Date.now() - started > 15_000) reject(new Error('Google sign-in failed to load. Check your internet connection.'));
       else setTimeout(check, 100);
     };
     check();
@@ -88,7 +88,7 @@ function waitForGis(): Promise<GoogleOAuth2> {
 
 let initPromise: Promise<void> | null = null;
 
-/** Pripremi token client unaprijed, da se popup može otvoriti odmah na klik (inače ga mobiteli blokiraju). */
+/** Prepares the token client ahead of time, so the popup can open right on click (otherwise phones block it). */
 export function initAuth(): Promise<void> {
   if (!initPromise) {
     initPromise = doInitAuth().catch((e) => {
@@ -111,10 +111,10 @@ async function doInitAuth(): Promise<void> {
       pending = null;
       const msg =
         err?.type === 'popup_closed'
-          ? 'Prijava je prekinuta.'
+          ? 'Sign-in was cancelled.'
           : err?.type === 'popup_failed_to_open'
-            ? 'Browser je blokirao prozor za prijavu. Dozvoli pop-up prozore za ovu stranicu.'
-            : `Prijava nije uspjela (${err?.type ?? 'nepoznata greška'}).`;
+            ? 'The browser blocked the sign-in window. Allow pop-ups for this site.'
+            : `Sign-in failed (${err?.type ?? 'unknown error'}).`;
       p?.reject(new Error(msg));
     },
   });
@@ -128,7 +128,7 @@ async function handleTokenResponse(resp: any) {
     return;
   }
   if (!oauth2.hasGrantedAllScopes(resp, SCOPE)) {
-    p?.reject(new Error('Za rad aplikacije potrebno je dozvoliti pristup (kvačica za Google Drive na ekranu prijave).'));
+    p?.reject(new Error('The app needs permission to work (the Google Drive checkbox on the sign-in screen).'));
     return;
   }
   current = {
@@ -147,19 +147,19 @@ async function handleTokenResponse(resp: any) {
       current.name = data.user?.displayName;
     }
   } catch {
-    /* nije kritično */
+    /* not critical */
   }
   persist();
   p?.resolve();
 }
 
-/** Mora se pozvati izravno iz onClick handlera. */
+/** Must be called directly from an onClick handler. */
 export function signIn(): Promise<void> {
   if (!tokenClient) {
-    return Promise.reject(new Error('Google prijava još nije spremna. Pokušaj ponovno za trenutak.'));
+    return Promise.reject(new Error('Google sign-in is not ready yet. Try again in a moment.'));
   }
   return new Promise((resolve, reject) => {
-    pending?.reject(new Error('Prijava je prekinuta.'));
+    pending?.reject(new Error('Sign-in was cancelled.'));
     pending = { resolve, reject };
     tokenClient.requestAccessToken({ prompt: '', login_hint: current?.email });
   });
@@ -184,11 +184,11 @@ function expireToken() {
   }
 }
 
-/** fetch s Google tokenom; na 401 baca AuthError i označi token kao istekao. */
+/** fetch with the Google token; on 401 throws AuthError and marks the token as expired. */
 export async function gfetch(url: string, init: RequestInit = {}): Promise<Response> {
   if (!isSignedIn() || !current) {
     expireToken();
-    throw new AuthError('Prijava je istekla. Prijavi se ponovno.');
+    throw new AuthError('Your session has expired. Please sign in again.');
   }
   const headers = new Headers(init.headers);
   headers.set('Authorization', `Bearer ${current.token}`);
@@ -198,7 +198,7 @@ export async function gfetch(url: string, init: RequestInit = {}): Promise<Respo
   const res = await fetch(url, { ...init, headers });
   if (res.status === 401) {
     expireToken();
-    throw new AuthError('Prijava je istekla. Prijavi se ponovno.');
+    throw new AuthError('Your session has expired. Please sign in again.');
   }
   if (!res.ok) {
     let msg = '';
@@ -209,12 +209,12 @@ export async function gfetch(url: string, init: RequestInit = {}): Promise<Respo
       /* ignore */
     }
     if (/has not been used|is disabled|SERVICE_DISABLED/i.test(msg)) {
-      throw new Error(`API nije uključen u Google Cloud konzoli: ${msg}`);
+      throw new Error(`An API is not enabled in the Google Cloud Console: ${msg}`);
     }
     if (res.status === 403 || res.status === 404) {
-      throw new AccessError(msg || 'Nemaš pristup ovoj datoteci.');
+      throw new AccessError(msg || 'You do not have access to this file.');
     }
-    throw new Error(msg || `Greška ${res.status}`);
+    throw new Error(msg || `Error ${res.status}`);
   }
   return res;
 }

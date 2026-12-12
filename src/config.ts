@@ -1,12 +1,14 @@
 export const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() || '';
-/** API ključ za Google Picker (prozor u kojem partner odabere zajednički inventar). */
+/** API key for Google Picker (the dialog in which an invited person selects the shared pantry). */
 export const API_KEY = import.meta.env.VITE_GOOGLE_API_KEY?.trim() || '';
-/** Broj Google Cloud projekta = prvi dio Client ID-a. Picker ga treba da bi app dobio pristup odabranoj datoteci. */
+/** Google Cloud project number = first part of the Client ID. Picker needs it to grant the app access to the selected file. */
 export const APP_ID = CLIENT_ID.split('-')[0];
 
 const ENV_SHEET = import.meta.env.VITE_SPREADSHEET_ID?.trim() || '';
 const SHEET_KEY = 'inv.spreadsheetId';
 const INVITE_KEY = 'inv.invite';
+const INVITE_PARAM = 'join';
+const LEGACY_INVITE_PARAM = 'inventar';
 const ID_RE = /^[a-zA-Z0-9_-]{20,}$/;
 
 export function getSpreadsheetId(): string | null {
@@ -18,10 +20,10 @@ export function setSpreadsheetId(id: string | null) {
   else localStorage.removeItem(SHEET_KEY);
 }
 
-/** Izvuče ID tablice iz linka pozivnice, punog Google Sheets linka ili vrati sam ID. */
+/** Extracts the spreadsheet ID from an invite link, a full Google Sheets link, or returns a bare ID. */
 export function extractSpreadsheetId(input: string): string | null {
   const s = input.trim();
-  const fromParam = s.match(/[?&]inventar=([a-zA-Z0-9_-]{20,})/);
+  const fromParam = s.match(/[?&](?:join|inventar)=([a-zA-Z0-9_-]{20,})/);
   if (fromParam) return fromParam[1];
   const fromUrl = s.match(/\/d\/([a-zA-Z0-9_-]{20,})/);
   if (fromUrl) return fromUrl[1];
@@ -29,9 +31,9 @@ export function extractSpreadsheetId(input: string): string | null {
   return null;
 }
 
-/** Link za pozivnicu: kad ga partner otvori i prijavi se, app ga provede kroz spajanje na isti inventar. */
+/** Invite link: when the partner opens it and signs in, the app walks them through joining the same pantry. */
 export function inviteLink(spreadsheetId: string): string {
-  return `${location.origin}${location.pathname}?inventar=${spreadsheetId}`;
+  return `${location.origin}${location.pathname}?${INVITE_PARAM}=${spreadsheetId}`;
 }
 
 export function getPendingInvite(): string | null {
@@ -42,13 +44,14 @@ export function clearPendingInvite() {
   localStorage.removeItem(INVITE_KEY);
 }
 
-/** Ako je stranica otvorena preko pozivnice (?inventar=ID), zapamti pozivnicu i očisti URL. */
+/** If the page was opened via an invite (?join=ID), remember the invite and clean up the URL. */
 export function consumeInviteParam() {
   const params = new URLSearchParams(location.search);
-  const id = params.get('inventar');
+  const id = params.get(INVITE_PARAM) ?? params.get(LEGACY_INVITE_PARAM);
   if (id && ID_RE.test(id)) {
     localStorage.setItem(INVITE_KEY, id);
-    params.delete('inventar');
+    params.delete(INVITE_PARAM);
+    params.delete(LEGACY_INVITE_PARAM);
     const rest = params.toString();
     history.replaceState(null, '', location.pathname + (rest ? `?${rest}` : '') + location.hash);
   }

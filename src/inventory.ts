@@ -4,23 +4,23 @@ import { SHEETS_API, appendValues, batchUpdate, deleteRow, findRow, getValues, s
 import { PHOTOS_SHEET, deletePhoto } from './photos';
 
 /**
- * "Baza" je jedna Google tablica u folderu "Spajza" na Driveu korisnika koji ju je napravio:
- *  - list "Namirnice": jedan red = jedan proizvod
- *  - list "Slike":     smanjene slike (JPEG kao base64 tekst, razlomljen u više ćelija)
- *  - list "Postavke":  ključ / vrijednost
- * Sve je u JEDNOJ datoteci, pa je partneru dovoljno podijeliti tu jednu tablicu.
+ * The "database" is a single Google Sheet in a "Spajza" folder on the Drive of the user who created it:
+ *  - sheet "Items":    one row = one product
+ *  - sheet "Photos":   downscaled photos (JPEG as base64 text, split across several cells)
+ *  - sheet "Settings": key / value
+ * Everything lives in ONE file, so sharing that one spreadsheet is all a partner needs.
  */
 
-/** Ime aplikacije, ujedno ime foldera i tablice na Driveu. */
+/** App name, also used as the name of the folder and spreadsheet on Drive. */
 export const APP_NAME = 'Spajza';
 
-export type Category = 'hladnjak' | 'zamrzivac' | 'smocnica' | 'ostalo';
+export type Category = 'fridge' | 'freezer' | 'pantry' | 'other';
 
 export const CATEGORIES: { key: Category; label: string; icon: string }[] = [
-  { key: 'hladnjak', label: 'Hladnjak', icon: '🧊' },
-  { key: 'zamrzivac', label: 'Zamrzivač', icon: '❄️' },
-  { key: 'smocnica', label: 'Smočnica', icon: '🥫' },
-  { key: 'ostalo', label: 'Ostalo', icon: '📦' },
+  { key: 'fridge', label: 'Fridge', icon: '🧊' },
+  { key: 'freezer', label: 'Freezer', icon: '❄️' },
+  { key: 'pantry', label: 'Pantry', icon: '🥫' },
+  { key: 'other', label: 'Other', icon: '📦' },
 ];
 
 export function categoryInfo(key: string) {
@@ -32,8 +32,8 @@ export interface Item {
   name: string;
   category: Category;
   quantity: string;
-  expiry: string; // YYYY-MM-DD ili ''
-  photoId: string; // ključ slike u listu "Slike" ili ''
+  expiry: string; // YYYY-MM-DD or ''
+  photoId: string; // photo key in the "Photos" sheet, or ''
   addedBy: string;
   addedAt: string;
   note: string;
@@ -44,9 +44,9 @@ export interface Settings {
   warnDays: number;
 }
 
-const ITEMS = 'Namirnice';
-const SETTINGS = 'Postavke';
-const HEADERS = ['ID', 'Naziv', 'Kategorija', 'Količina', 'Rok', 'Slika', 'Dodao/la', 'Dodano', 'Bilješka'];
+const ITEMS = 'Items';
+const SETTINGS = 'Settings';
+const HEADERS = ['ID', 'Name', 'Category', 'Quantity', 'Expiry', 'Photo', 'Added by', 'Added on', 'Note'];
 const LAST_COL = 'I';
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3/files';
@@ -62,7 +62,7 @@ function rowToItem(r: unknown[]): Item {
   return {
     id: s(0),
     name: s(1),
-    category: (CATEGORIES.some((c) => c.key === cat) ? cat : 'ostalo') as Category,
+    category: (CATEGORIES.some((c) => c.key === cat) ? cat : 'other') as Category,
     quantity: s(3),
     expiry: normalizeDate(s(4)),
     photoId: s(5),
@@ -76,7 +76,7 @@ export function newId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
-/* ---------- Kreiranje i postavke ---------- */
+/* ---------- Creation and settings ---------- */
 
 async function createDriveFile(meta: Record<string, unknown>): Promise<string> {
   const res = await gjson<{ id: string }>(`${DRIVE_API}?fields=id`, { method: 'POST', body: JSON.stringify(meta) });
@@ -114,8 +114,8 @@ export async function createInventory(): Promise<string> {
         {
           range: `${SETTINGS}!A1:B2`,
           values: [
-            ['mapaId', rootFolderId],
-            ['upozorenjeDana', '3'],
+            ['folderId', rootFolderId],
+            ['warnDays', '3'],
           ],
         },
       ],
@@ -128,9 +128,9 @@ export async function createInventory(): Promise<string> {
 export async function loadSettings(spreadsheetId: string): Promise<Settings> {
   const rows = await getValues(spreadsheetId, `${SETTINGS}!A1:B50`);
   const map = new Map(rows.map((r) => [String(r[0] ?? '').trim(), String(r[1] ?? '').trim()]));
-  const warn = parseInt(map.get('upozorenjeDana') ?? '', 10);
+  const warn = parseInt(map.get('warnDays') ?? '', 10);
   return {
-    rootFolderId: map.get('mapaId') ?? '',
+    rootFolderId: map.get('folderId') ?? '',
     warnDays: Number.isFinite(warn) && warn >= 0 ? warn : 3,
   };
 }
@@ -142,8 +142,8 @@ export async function saveSetting(spreadsheetId: string, key: string, value: str
 }
 
 /**
- * Podijeli tablicu s partnerom kao urednikom (Google mu pošalje mail).
- * Folder se dijeli "usput" da ga partner vidi na Driveu; ako to ne uspije (npr. dijeli netko tko nije vlasnik), nije bitno.
+ * Shares the spreadsheet with a partner as an editor (Google sends them an email).
+ * The folder is shared too, so it shows up on their Drive; if that fails (e.g. a non-owner is sharing), it does not matter.
  */
 export async function shareWith(settings: Settings | null, spreadsheetId: string, email: string): Promise<void> {
   const body = JSON.stringify({ role: 'writer', type: 'user', emailAddress: email.trim() });
@@ -155,12 +155,12 @@ export async function shareWith(settings: Settings | null, spreadsheetId: string
         body,
       });
     } catch {
-      /* nije bitno */
+      /* not important */
     }
   }
 }
 
-/* ---------- Namirnice ---------- */
+/* ---------- Items ---------- */
 
 export async function listItems(spreadsheetId: string): Promise<Item[]> {
   const rows = await getValues(spreadsheetId, `${ITEMS}!A2:${LAST_COL}`);
@@ -169,7 +169,7 @@ export async function listItems(spreadsheetId: string): Promise<Item[]> {
 
 async function requireRow(spreadsheetId: string, id: string): Promise<number> {
   const row = await findRow(spreadsheetId, ITEMS, id);
-  if (!row || row < 2) throw new Error('Proizvod više ne postoji (možda ga je netko već obrisao). Osvježi popis.');
+  if (!row || row < 2) throw new Error('This item no longer exists (someone may have removed it). Refresh the list.');
   return row;
 }
 

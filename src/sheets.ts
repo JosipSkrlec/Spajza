@@ -1,6 +1,6 @@
 import { gjson } from './google';
 
-/** Tanki omotač oko Google Sheets API-ja. */
+/** Thin wrapper around the Google Sheets API. */
 export const SHEETS_API = 'https://sheets.googleapis.com/v4/spreadsheets';
 const enc = encodeURIComponent;
 
@@ -35,7 +35,7 @@ export async function batchUpdate(spreadsheetId: string, requests: unknown[]): P
   await gjson(`${SHEETS_API}/${spreadsheetId}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests }) });
 }
 
-/* ---------- ID-evi listova (potrebni za brisanje redova) ---------- */
+/* ---------- Sheet IDs (needed to delete rows) ---------- */
 
 const sheetIds = new Map<string, Map<string, number>>();
 
@@ -48,21 +48,21 @@ async function loadSheetIds(spreadsheetId: string): Promise<Map<string, number>>
   return map;
 }
 
-/** ID lista po imenu; ako list ne postoji i `create` je true, napravi ga. */
+/** Sheet ID by title; if the sheet does not exist and `create` is true, it is created. */
 export async function sheetIdByTitle(spreadsheetId: string, title: string, create = false): Promise<number> {
   let map = sheetIds.get(spreadsheetId) ?? (await loadSheetIds(spreadsheetId));
   if (!map.has(title)) map = await loadSheetIds(spreadsheetId);
   const id = map.get(title);
   if (id !== undefined) return id;
-  if (!create) throw new Error(`U tablici nedostaje list "${title}".`);
+  if (!create) throw new Error(`The spreadsheet is missing the "${title}" sheet.`);
   await batchUpdate(spreadsheetId, [{ addSheet: { properties: { title } } }]);
   map = await loadSheetIds(spreadsheetId);
   return map.get(title)!;
 }
 
 /**
- * Broj reda (1-based) u kojem je `key` u stupcu A, ili null.
- * Čita se svaki put iznova jer je partner u međuvremenu mogao dodati/obrisati redove.
+ * Row number (1-based) where `key` is in column A, or null.
+ * Read fresh every time, because the partner may have added/removed rows in the meantime.
  */
 export async function findRow(spreadsheetId: string, title: string, key: string): Promise<number | null> {
   const col = await getValues(spreadsheetId, `${title}!A:A`);

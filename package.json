@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:mobitel": "vite --mode mobitel",
+    "dev:mobile": "vite --mode mobile",
     "build": "tsc && vite build",
     "preview": "vite preview"
   },

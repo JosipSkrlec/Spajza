@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { CATEGORIES, type Category, type Item } from '../inventory';
-import { addDays, addMonths, expiryLabel } from '../dates';
+import { addDays, addMonths, expiryLabel, formatDate } from '../dates';
 import { compressImage, usePhotoUrl } from '../photos';
 import { Modal } from './Modal';
 import { wholeQuantity } from './ItemCard';
@@ -24,18 +24,18 @@ interface Props {
 }
 
 const QUICK_DATES: [string, () => string][] = [
-  ['+3 dana', () => addDays(3)],
-  ['+1 tj', () => addDays(7)],
-  ['+2 tj', () => addDays(14)],
-  ['+1 mj', () => addMonths(1)],
-  ['+3 mj', () => addMonths(3)],
-  ['+6 mj', () => addMonths(6)],
-  ['+1 god', () => addMonths(12)],
+  ['+3 days', () => addDays(3)],
+  ['+1 wk', () => addDays(7)],
+  ['+2 wks', () => addDays(14)],
+  ['+1 mo', () => addMonths(1)],
+  ['+3 mo', () => addMonths(3)],
+  ['+6 mo', () => addMonths(6)],
+  ['+1 yr', () => addMonths(12)],
 ];
 
 export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDelete, onClose }: Props) {
   const [name, setName] = useState(item?.name ?? '');
-  const [category, setCategory] = useState<Category>(item?.category ?? 'hladnjak');
+  const [category, setCategory] = useState<Category>(item?.category ?? 'fridge');
   const [quantity, setQuantity] = useState(item?.quantity ?? '1');
   const [expiry, setExpiry] = useState(item?.expiry ?? '');
   const [note, setNote] = useState(item?.note ?? '');
@@ -70,7 +70,7 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
       setPreview(url);
       setRemovePhoto(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Slika se ne može učitati.');
+      setError(err instanceof Error ? err.message : 'Could not load the photo.');
     } finally {
       setProcessing(false);
     }
@@ -93,7 +93,7 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
-      setError('Upiši naziv proizvoda.');
+      setError('Enter a product name.');
       return;
     }
     setBusy('save');
@@ -108,7 +108,7 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
 
   async function remove() {
     if (!item) return;
-    if (!confirm(`Maknuti "${item.name}" s popisa?`)) return;
+    if (!confirm(`Remove "${item.name}" from the list?`)) return;
     setBusy('delete');
     setError(null);
     try {
@@ -122,43 +122,43 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
   const locked = busy !== null;
 
   return (
-    <Modal title={item ? 'Uredi proizvod' : 'Novi proizvod'} onClose={onClose} locked={locked}>
+    <Modal title={item ? 'Edit item' : 'New item'} onClose={onClose} locked={locked}>
       <form onSubmit={submit} className="form">
         <div className="photo-box">
           {shownPhoto ? (
             <img src={shownPhoto} alt="" />
           ) : (
-            <div className="photo-empty">{processing ? 'Obrađujem sliku…' : hasPhoto ? 'Učitavam sliku…' : 'Nema slike'}</div>
+            <div className="photo-empty">{processing ? 'Processing photo…' : hasPhoto ? 'Loading photo…' : 'No photo'}</div>
           )}
           <div className="photo-actions">
             <label className="btn">
-              📷 Slikaj
+              📷 Take photo
               <input type="file" accept="image/*" capture="environment" onChange={onFile} hidden />
             </label>
             <label className="btn">
-              🖼️ Galerija
+              🖼️ Gallery
               <input type="file" accept="image/*" onChange={onFile} hidden />
             </label>
             {hasPhoto && (
               <button type="button" className="btn ghost" onClick={clearPhoto}>
-                Ukloni
+                Remove
               </button>
             )}
           </div>
         </div>
 
         <label className="field">
-          <span>Naziv *</span>
+          <span>Name *</span>
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="npr. Jogurt, Piletina, Riža"
+            placeholder="e.g. Yogurt, Chicken, Rice"
             enterKeyHint="next"
           />
         </label>
 
         <div className="field">
-          <span>Gdje je</span>
+          <span>Where is it</span>
           <div className="segmented">
             {CATEGORIES.map((c) => (
               <button
@@ -174,7 +174,9 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
         </div>
 
         <div className="field">
-          <span>Rok trajanja {expiry && <em className="muted">({expiryLabel(expiry).toLowerCase()})</em>}</span>
+          <span>
+            Expiry date {expiry && <em className="muted">({expiryLabel(expiry).toLowerCase()})</em>}
+          </span>
           <input type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
           <div className="chips">
             {QUICK_DATES.map(([label, fn]) => (
@@ -183,18 +185,18 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
               </button>
             ))}
             <button type="button" className={`chip ${expiry ? '' : 'active'}`} onClick={() => setExpiry('')}>
-              Bez roka
+              No expiry
             </button>
           </div>
         </div>
 
         <div className="field">
-          <span>Količina</span>
+          <span>Quantity</span>
           <div className="qty">
             <button type="button" className="btn" onClick={() => stepQuantity(-1)}>
               −
             </button>
-            <input value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="npr. 2, 500 g, 1 l" />
+            <input value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="e.g. 2, 500 g, 1 l" />
             <button type="button" className="btn" onClick={() => stepQuantity(1)}>
               +
             </button>
@@ -202,22 +204,22 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
         </div>
 
         <label className="field">
-          <span>Bilješka</span>
-          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="npr. otvoreno, za ručak u petak" />
+          <span>Note</span>
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. opened, for Friday's lunch" />
         </label>
 
         {item?.addedBy && (
           <p className="muted small">
-            Dodao/la {item.addedBy}
-            {item.addedAt && `, ${item.addedAt.split('-').reverse().join('.')}.`}
+            Added by {item.addedBy}
+            {item.addedAt && ` on ${formatDate(item.addedAt)}`}
           </p>
         )}
 
         {!signedIn && (
           <div className="banner warn">
-            Prijava je istekla.
+            Your session has expired.
             <button type="button" className="btn small" onClick={onSignIn}>
-              Prijavi se
+              Sign in
             </button>
           </div>
         )}
@@ -226,11 +228,11 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
         <div className="form-actions">
           {item && (
             <button type="button" className="btn danger" onClick={remove} disabled={locked || !signedIn}>
-              {busy === 'delete' ? 'Brišem…' : '🗑 Potrošeno'}
+              {busy === 'delete' ? 'Removing…' : '🗑 Used up'}
             </button>
           )}
           <button type="submit" className="btn primary" disabled={locked || processing || !signedIn}>
-            {busy === 'save' ? (photo ? 'Šaljem sliku…' : 'Spremam…') : 'Spremi'}
+            {busy === 'save' ? (photo ? 'Uploading photo…' : 'Saving…') : 'Save'}
           </button>
         </div>
       </form>

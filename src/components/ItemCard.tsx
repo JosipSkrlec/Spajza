@@ -43,7 +43,7 @@ export function ItemCard({ item, status, photoRetryKey, busy, onOpen, onConsume 
         className="consume"
         onClick={onConsume}
         disabled={busy}
-        title={decrement ? 'Potrošen jedan komad' : 'Potrošeno (makni s popisa)'}
+        title={decrement ? 'Used one' : 'Used up (remove from list)'}
       >
         {busy ? '…' : decrement ? '−1' : '✓'}
       </button>

@@ -3,27 +3,27 @@ import { isSignedIn } from './google';
 import { appendValues, batchGetValues, deleteRow, findRow, getValues, sheetIdByTitle } from './sheets';
 
 /**
- * Slike žive u samoj tablici (list "Slike"): red = [ključ, base64 dio 1, base64 dio 2, ...].
- * Ćelija prima max 50 000 znakova, pa se slika (~40-70 KB) razlomi u više ćelija.
- * Zašto ne kao zasebne datoteke na Driveu: uz "drive.file" pristup app ne bi vidio slike
- * koje je dodao partner (svatko vidi samo datoteke koje je njegov app napravio).
+ * Photos live inside the spreadsheet itself ("Photos" sheet): row = [key, base64 part 1, base64 part 2, ...].
+ * A cell holds at most 50,000 characters, so a photo (~40-70 KB) is split across several cells.
+ * Why not separate files on Drive: with "drive.file" access the app could not see photos added by
+ * the partner (each user only sees files that their own copy of the app created).
  *
- * Na uređaju se slike čuvaju u Cache Storageu, pa se drugi put (i bez interneta) prikazuju odmah.
+ * On the device, photos are kept in Cache Storage so they show instantly next time (even offline).
  */
-export const PHOTOS_SHEET = 'Slike';
+export const PHOTOS_SHEET = 'Photos';
 const CHUNK = 45_000;
-const MAX_CHUNKS = 20; // stupci B..U
+const MAX_CHUNKS = 20; // columns B..U
 const LAST_COL = 'U';
 
-const CACHE_NAME = 'inventar-slike-v2';
+const CACHE_NAME = 'spajza-photos-v1';
 const memory = new Map<string, string>();
 const inflight = new Map<string, Promise<string | null>>();
-const cacheKey = (key: string) => `${location.origin}/__slike/${key}`;
+const cacheKey = (key: string) => `${location.origin}/__photos/${key}`;
 const hasCacheApi = () => typeof caches !== 'undefined';
 
 let source: string | null = null;
 
-/** Iz koje tablice se čitaju slike (postavlja App kad se spoji na inventar). */
+/** Which spreadsheet photos are read from (set by App when it connects to a pantry). */
 export function setPhotoSource(spreadsheetId: string | null) {
   source = spreadsheetId;
 }
@@ -34,7 +34,7 @@ function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).split(',')[1] ?? '');
-    r.onerror = () => reject(new Error('Slika se ne može pročitati.'));
+    r.onerror = () => reject(new Error('Could not read the photo.'));
     r.readAsDataURL(blob);
   });
 }
@@ -46,7 +46,7 @@ function base64ToBlob(b64: string): Blob {
   return new Blob([bytes], { type: 'image/jpeg' });
 }
 
-/* ---------- Spremanje / brisanje ---------- */
+/* ---------- Saving / deleting ---------- */
 
 export async function rememberPhoto(key: string, blob: Blob) {
   memory.set(key, URL.createObjectURL(blob));
@@ -56,7 +56,7 @@ export async function rememberPhoto(key: string, blob: Blob) {
       await c.put(cacheKey(key), new Response(blob, { headers: { 'Content-Type': 'image/jpeg' } }));
     }
   } catch {
-    /* nije kritično */
+    /* not critical */
   }
 }
 
@@ -64,8 +64,8 @@ export async function savePhoto(spreadsheetId: string, key: string, blob: Blob):
   const b64 = await blobToBase64(blob);
   const chunks: string[] = [];
   for (let i = 0; i < b64.length; i += CHUNK) chunks.push(b64.slice(i, i + CHUNK));
-  if (chunks.length > MAX_CHUNKS) throw new Error('Slika je prevelika.');
-  await sheetIdByTitle(spreadsheetId, PHOTOS_SHEET, true); // stari inventari možda nemaju list "Slike"
+  if (chunks.length > MAX_CHUNKS) throw new Error('The photo is too large.');
+  await sheetIdByTitle(spreadsheetId, PHOTOS_SHEET, true); // make sure the "Photos" sheet exists
   await appendValues(spreadsheetId, `${PHOTOS_SHEET}!A:${LAST_COL}`, [[key, ...chunks]]);
   await rememberPhoto(key, blob);
 }
@@ -77,7 +77,7 @@ export async function deletePhoto(spreadsheetId: string, key: string): Promise<v
   if (hasCacheApi()) await (await caches.open(CACHE_NAME)).delete(cacheKey(key));
 }
 
-/* ---------- Učitavanje (skupno: jedan zahtjev za sve slike koje fale) ---------- */
+/* ---------- Loading (batched: one request for all missing photos) ---------- */
 
 let queue = new Map<string, (url: string | null) => void>();
 let timer: number | null = null;
@@ -153,7 +153,7 @@ export function getPhotoUrl(key: string): Promise<string | null> {
   return p;
 }
 
-/** `retryKey` se mijenja nakon prijave, pa se slike koje nisu bile u cacheu pokušaju dohvatiti ponovno. */
+/** `retryKey` changes after sign-in, so photos that were not cached are fetched again. */
 export function usePhotoUrl(key: string | undefined, retryKey?: unknown): string | null {
   const [url, setUrl] = useState<string | null>(() => (key ? memory.get(key) ?? null : null));
   useEffect(() => {
@@ -172,9 +172,9 @@ export function usePhotoUrl(key: string | undefined, retryKey?: unknown): string
   return url;
 }
 
-/* ---------- Smanjivanje ---------- */
+/* ---------- Downscaling ---------- */
 
-/** Smanji fotografiju s mobitela (često 3-8 MB) na ~40-70 KB JPEG, dovoljno za prikaz na mobitelu. */
+/** Shrinks a phone photo (often 3-8 MB) to a ~40-70 KB JPEG, plenty for display on a phone. */
 export async function compressImage(file: File, maxSize = 720, quality = 0.62): Promise<Blob> {
   const src = URL.createObjectURL(file);
   try {
@@ -188,10 +188,10 @@ export async function compressImage(file: File, maxSize = 720, quality = 0.62): 
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas nije dostupan');
+    if (!ctx) throw new Error('Canvas is not available');
     ctx.drawImage(img, 0, 0, w, h);
     return await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Obrada slike nije uspjela.'))), 'image/jpeg', quality),
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not process the photo.'))), 'image/jpeg', quality),
     );
   } finally {
     URL.revokeObjectURL(src);

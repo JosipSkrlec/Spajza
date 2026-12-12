@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { extractSpreadsheetId } from '../config';
-import { createInventory } from '../inventory';
+import { APP_NAME, createInventory } from '../inventory';
 import { openSharedInventory } from '../picker';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -10,10 +10,10 @@ export function MissingConfig() {
     <div className="center-screen">
       <div className="panel">
         <div className="logo">⚙️</div>
-        <h1>Nedostaje Google Client ID</h1>
+        <h1>Google Client ID is missing</h1>
         <p>
-          Aplikacija je buildana bez varijable <code>VITE_GOOGLE_CLIENT_ID</code>. Lokalno je upiši u datoteku{' '}
-          <code>.env.local</code>, a za GitHub Pages dodaj je kao repository variable (vidi README).
+          The app was built without the <code>VITE_GOOGLE_CLIENT_ID</code> variable. For local development put it in{' '}
+          <code>.env.local</code>; for GitHub Pages add it as a repository variable (see README).
         </p>
       </div>
     </div>
@@ -32,20 +32,20 @@ export function LoginScreen({ ready, error, invited, onSignIn }: LoginProps) {
     <div className="center-screen">
       <div className="panel">
         <div className="logo">🥕</div>
-        <h1>Spajza</h1>
+        <h1>{APP_NAME}</h1>
         {invited ? (
           <p>
-            <b>Pozvan/a si u zajedničku Spajzu.</b> Prijavi se Google računom na koji je poslana pozivnica.
+            <b>You have been invited to a shared pantry.</b> Sign in with the Google account the invite was sent to.
           </p>
         ) : (
-          <p className="muted">Prati što imaš doma i do kad vrijedi. Podaci se spremaju na tvoj Google Drive.</p>
+          <p className="muted">Keep track of the groceries you have at home and when they expire. Your data stays on your own Google Drive.</p>
         )}
         <button className="btn primary big" onClick={onSignIn} disabled={!ready}>
-          {ready ? 'Prijavi se Google računom' : 'Učitavam…'}
+          {ready ? 'Sign in with Google' : 'Loading…'}
         </button>
         {error && <div className="banner error">{error}</div>}
-        <a className="muted small" href="./privatnost.html">
-          Privatnost: podaci ostaju na tvom Google Driveu
+        <a className="muted small" href="./privacy.html">
+          Privacy: your data stays on your Google Drive
         </a>
       </div>
     </div>
@@ -60,7 +60,7 @@ interface JoinProps {
   onCancel: () => void;
 }
 
-/** Ekran nakon otvaranja linka pozivnice. */
+/** Screen shown after opening an invite link. */
 export function JoinScreen({ spreadsheetId, email, hasOwnInventory, onJoined, onCancel }: JoinProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,18 +80,18 @@ export function JoinScreen({ spreadsheetId, email, hasOwnInventory, onJoined, on
     <div className="center-screen">
       <div className="panel">
         <div className="logo">🤝</div>
-        <h1>Pozivnica u Spajzu</h1>
-        {email && <p className="muted small">Prijavljen/a kao {email}</p>}
+        <h1>Pantry invite</h1>
+        {email && <p className="muted small">Signed in as {email}</p>}
         <p>
-          Klikni ispod. Ako se otvori Googleov prozor, u njemu odaberi <b>Spajza</b> i klikni <b>Select</b>. To je
-          potrebno samo jednom.
+          Click below. If a Google window opens, select <b>{APP_NAME}</b> and click <b>Select</b>. You only need to do this
+          once.
         </p>
         <button className="btn primary big" onClick={join} disabled={busy}>
-          {busy ? 'Spajam…' : 'Pridruži se'}
+          {busy ? 'Joining…' : 'Join'}
         </button>
         {error && <div className="banner error">{error}</div>}
         <button className="btn ghost" onClick={onCancel} disabled={busy}>
-          {hasOwnInventory ? 'Ne, ostani na mojoj Spajzi' : 'Odustani'}
+          {hasOwnInventory ? 'No, stay on my pantry' : 'Cancel'}
         </button>
       </div>
     </div>
@@ -125,7 +125,7 @@ export function SetupScreen({ email, onConnected, onSignOut }: SetupProps) {
   const join = () =>
     run('join', async () => {
       const id = extractSpreadsheetId(link);
-      if (!id) throw new Error('To ne izgleda kao link pozivnice. Zalijepi cijeli link koji si dobio/la.');
+      if (!id) throw new Error('That does not look like an invite link. Paste the whole link you received.');
       return openSharedInventory(id, email);
     });
 
@@ -135,33 +135,34 @@ export function SetupScreen({ email, onConnected, onSignOut }: SetupProps) {
     <div className="center-screen">
       <div className="panel">
         <div className="logo">🥕</div>
-        <h1>Dobrodošli!</h1>
-        {email && <p className="muted small">Prijavljen/a kao {email}</p>}
+        <h1>Welcome!</h1>
+        {email && <p className="muted small">Signed in as {email}</p>}
 
-        <h3>Nova Spajza</h3>
+        <h3>New pantry</h3>
         <p className="muted">
-          Na tvom Google Driveu napravit ću folder <b>Spajza</b> s tablicom u koju se sprema sve, i slike.
+          I will create a <b>{APP_NAME}</b> folder on your Google Drive with a spreadsheet that stores everything,
+          including photos.
         </p>
         <button className="btn primary big" onClick={create} disabled={busy !== null}>
-          {busy === 'create' ? 'Kreiram…' : 'Napravi moju Spajzu'}
+          {busy === 'create' ? 'Creating…' : 'Create my pantry'}
         </button>
 
-        <div className="divider">ili</div>
+        <div className="divider">or</div>
 
-        <h3>Pridruži se nečijoj Spajzi</h3>
-        <p className="muted">Zalijepi link pozivnice koji si dobio/la.</p>
-        <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…?inventar=…" />
+        <h3>Join someone's pantry</h3>
+        <p className="muted">Paste the invite link you received.</p>
+        <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…?join=…" />
         <button className="btn big" onClick={join} disabled={busy !== null || !link.trim()}>
-          {busy === 'join' ? 'Spajam…' : 'Pridruži se'}
+          {busy === 'join' ? 'Joining…' : 'Join'}
         </button>
         <button className="btn ghost" onClick={pick} disabled={busy !== null}>
-          {busy === 'pick' ? 'Otvaram…' : 'Nemam link, odaberi s Google Drivea'}
+          {busy === 'pick' ? 'Opening…' : 'No link? Select it from Google Drive'}
         </button>
 
         {error && <div className="banner error">{error}</div>}
 
         <button className="btn ghost" onClick={onSignOut} disabled={busy !== null}>
-          Odjavi se
+          Sign out
         </button>
       </div>
     </div>

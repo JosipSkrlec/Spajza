@@ -1,6 +1,6 @@
-// Jednostavan service worker: aplikacija se otvara i bez interneta (npr. slab signal u dućanu).
-// Dira samo zahtjeve s iste domene; Google API pozivi idu direktno na mrežu.
-const CACHE = 'spajza-app-v1';
+// Simple service worker: the app opens even without internet (e.g. poor signal in the store).
+// It only handles same-origin requests; Google API calls go straight to the network.
+const CACHE = 'spajza-app-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -8,7 +8,13 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => (k.startsWith('spajza-app-') || k.startsWith('inventar-app-')) && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => (k.startsWith('spajza-app-') || k.startsWith('inventar-')) && k !== CACHE)
+            .map((k) => caches.delete(k)),
+        ),
+      )
       .then(() => self.clients.claim()),
   );
 });
@@ -19,7 +25,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // HTML: prvo mreža (da se uvijek dobije nova verzija), a ako nema mreže, spremljena kopija.
+  // HTML: network first (so the latest version is always used), cached copy when offline.
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
@@ -33,7 +39,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // JS/CSS/ikone (imena sadrže hash): prvo cache, pa mreža.
+  // JS/CSS/icons (file names contain a hash): cache first, then network.
   event.respondWith(
     caches.match(req).then(
       (cached) =>

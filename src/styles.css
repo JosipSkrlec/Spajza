@@ -62,7 +62,7 @@ input {
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
-  font-size: 16px; /* manje od 16px = iOS zumira na fokus */
+  font-size: 16px; /* below 16px iOS zooms in on focus */
 }
 
 input:focus {
@@ -89,7 +89,7 @@ code {
   border-radius: 5px;
 }
 
-/* ---------- Tipke ---------- */
+/* ---------- Buttons ---------- */
 
 .btn {
   display: inline-flex;
@@ -272,7 +272,7 @@ code {
   color: var(--primary-text);
 }
 
-/* ---------- Kartice ---------- */
+/* ---------- Cards ---------- */
 
 .list {
   display: flex;
@@ -450,7 +450,7 @@ code {
   padding: 4px 16px 18px;
 }
 
-/* ---------- Forma ---------- */
+/* ---------- Form ---------- */
 
 .form {
   display: flex;
@@ -576,7 +576,7 @@ section.form-actions {
   border-radius: 10px;
 }
 
-/* ---------- Ekrani za prijavu / postavljanje ---------- */
+/* ---------- Sign-in / setup screens ---------- */
 
 .center-screen {
   min-height: 100dvh;

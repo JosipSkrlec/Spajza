@@ -5,8 +5,8 @@ import { APP_NAME, loadSettings } from './inventory';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
- * Google Picker = Googleov prozor za odabir datoteke. Kad partner u njemu odabere zajedničku
- * tablicu, Google aplikaciji (uz "drive.file" pristup) dopusti rad s tom tablicom za njegov račun.
+ * Google Picker = Google's file selection dialog. When the partner selects the shared spreadsheet
+ * in it, Google lets the app (with "drive.file" access) work with that spreadsheet on their account.
  */
 let loading: Promise<void> | null = null;
 
@@ -15,7 +15,7 @@ function loadPicker(): Promise<void> {
     loading = new Promise<void>((resolve, reject) => {
       const fail = () => {
         loading = null;
-        reject(new Error('Googleov prozor za odabir se nije učitao. Provjeri internetsku vezu.'));
+        reject(new Error("Google's file picker failed to load. Check your internet connection."));
       };
       const init = () => (window as any).gapi.load('picker', { callback: () => resolve(), onerror: fail });
       if ((window as any).gapi?.load) return init();
@@ -30,12 +30,12 @@ function loadPicker(): Promise<void> {
   return loading;
 }
 
-/** Otvori Picker; ako je `fileId` zadan, prikaže samo tu tablicu. Vraća ID odabrane tablice ili null (odustao). */
+/** Opens the Picker; if `fileId` is given, only that spreadsheet is shown. Returns the selected ID, or null if cancelled. */
 export async function pickSpreadsheet(fileId?: string): Promise<string | null> {
-  if (!API_KEY) throw new Error('Nedostaje VITE_GOOGLE_API_KEY (API ključ za Google Picker, vidi README).');
+  if (!API_KEY) throw new Error('VITE_GOOGLE_API_KEY is missing (API key for Google Picker, see README).');
   await loadPicker();
   const token = accessToken();
-  if (!token) throw new AuthError('Prijava je istekla. Prijavi se ponovno.');
+  if (!token) throw new AuthError('Your session has expired. Please sign in again.');
   const g = (window as any).google;
 
   return new Promise((resolve) => {
@@ -48,8 +48,8 @@ export async function pickSpreadsheet(fileId?: string): Promise<string | null> {
       .setOAuthToken(token)
       .setDeveloperKey(API_KEY)
       .setAppId(APP_ID)
-      .setLocale('hr')
-      .setTitle(`Odaberi "${APP_NAME}" i klikni Select`)
+      .setLocale('en')
+      .setTitle(`Select "${APP_NAME}" and click Select`)
       .setCallback((data: any) => {
         if (data.action === g.picker.Action.PICKED) resolve(data.docs?.[0]?.id ?? null);
         else if (data.action === g.picker.Action.CANCEL) resolve(null);
@@ -60,8 +60,8 @@ export async function pickSpreadsheet(fileId?: string): Promise<string | null> {
 }
 
 /**
- * Spoji se na inventar koji je netko podijelio. Ako app još nema pristup tablici,
- * otvori Picker da je korisnik odabere (jedan klik). Vraća ID tablice.
+ * Joins a pantry someone shared. If the app does not have access to the spreadsheet yet,
+ * it opens the Picker so the user can select it (one click). Returns the spreadsheet ID.
  */
 export async function openSharedInventory(spreadsheetId?: string, email?: string): Promise<string> {
   if (spreadsheetId) {
@@ -75,16 +75,16 @@ export async function openSharedInventory(spreadsheetId?: string, email?: string
   const picked = await pickSpreadsheet(spreadsheetId);
   if (!picked) {
     throw new Error(
-      'Spajza nije odabrana. Ako je u prozoru nisi vidio/la, vlasnik je još nije podijelio s tvojim računom' +
+      `No pantry selected. If you did not see it in the dialog, the owner has not shared it with your account` +
         (email ? ` (${email})` : '') +
-        '. Zamoli ga da te pozove u aplikaciji: ⚙️ → Pozovi.',
+        ' yet. Ask them to invite you in the app: ⚙️ → Invite.',
     );
   }
   try {
     await loadSettings(picked);
   } catch (e) {
     if (e instanceof AccessError) {
-      throw new Error('Odabrana tablica nije Spajza ili nemaš pravo uređivanja.');
+      throw new Error(`The selected spreadsheet is not a ${APP_NAME} pantry, or you do not have edit access.`);
     }
     throw e;
   }

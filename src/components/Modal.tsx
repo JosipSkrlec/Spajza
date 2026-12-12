@@ -26,7 +26,7 @@ export function Modal({ title, onClose, locked, children }: Props) {
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} disabled={locked} aria-label="Zatvori">
+          <button type="button" className="icon-btn" onClick={onClose} disabled={locked} aria-label="Close">
             ✕
           </button>
         </div>

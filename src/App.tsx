@@ -12,6 +12,7 @@ import {
   signOut,
 } from './google';
 import {
+  APP_NAME,
   CATEGORIES,
   addItem,
   deleteItem,
@@ -23,7 +24,7 @@ import {
   type Item,
   type Settings,
 } from './inventory';
-import { daysUntil, expiryStatus, todayISO, type ExpiryStatus } from './dates';
+import { daysUntil, expiryStatus, plural, todayISO, type ExpiryStatus } from './dates';
 import { deletePhoto, savePhoto, setPhotoSource } from './photos';
 import { openSharedInventory } from './picker';
 import { ItemCard, wholeQuantity } from './components/ItemCard';
@@ -37,7 +38,7 @@ interface Snapshot {
   at: number;
 }
 
-type Filter = 'sve' | 'upozorenja' | Category;
+type Filter = 'all' | 'warnings' | Category;
 
 const snapKey = (id: string) => `inv.cache.${id}`;
 
@@ -54,10 +55,11 @@ function saveSnapshot(id: string, s: Snapshot) {
   try {
     localStorage.setItem(snapKey(id), JSON.stringify(s));
   } catch {
-    /* pun storage – nije kritično */
+    /* storage full – not critical */
   }
 }
 
+/** Lowercase and strip diacritics, so search matches "cokolada" to "čokolada". */
 const fold = (s: string) =>
   s.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/\p{Diacritic}/gu, '');
 
@@ -79,7 +81,7 @@ function Main() {
   });
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>('sve');
+  const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<Item | 'new' | null>(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -95,9 +97,9 @@ function Main() {
   const [accessLost, setAccessLost] = useState(false);
   const lastRefresh = useRef(0);
 
-  setPhotoSource(sheetId); // slike se čitaju iz iste tablice
+  setPhotoSource(sheetId); // photos are read from the same spreadsheet
 
-  /* ---------- Prijava ---------- */
+  /* ---------- Sign-in ---------- */
 
   useEffect(() => {
     initAuth()
@@ -109,7 +111,7 @@ function Main() {
     });
   }, []);
 
-  // Token vrijedi ~1 h; kad istekne, prebaci na "prijavi se" bez da se podaci sakriju.
+  // The token is valid for ~1 h; when it expires, switch to "sign in" without hiding the data.
   useEffect(() => {
     if (!signedIn) return;
     const t = window.setTimeout(() => setSignedIn(isSignedIn()), msUntilExpiry() + 500);
@@ -124,7 +126,7 @@ function Main() {
     });
   }, []);
 
-  /** Pokreni akciju; ako je prijava istekla, prvo otvori Google prijavu (mora biti unutar klika). */
+  /** Runs an action; if the session expired, opens Google sign-in first (must happen inside a click). */
   const requireAuth = useCallback(
     (action: () => void) => {
       if (isSignedIn()) action();
@@ -133,7 +135,7 @@ function Main() {
     [doSignIn],
   );
 
-  /* ---------- Učitavanje ---------- */
+  /* ---------- Loading ---------- */
 
   const handleError = useCallback((e: unknown) => {
     if (e instanceof AuthError) {
@@ -142,7 +144,7 @@ function Main() {
     }
     if (e instanceof AccessError) {
       setAccessLost(true);
-      setError('Nemaš pristup ovoj Spajzi (možda ti je vlasnik maknuo pristup).');
+      setError('You do not have access to this pantry (the owner may have removed your access).');
       return;
     }
     setError(e instanceof Error ? e.message : String(e));
@@ -170,7 +172,7 @@ function Main() {
     if (signedIn && sheetId) void refresh();
   }, [signedIn, sheetId, refresh]);
 
-  // Kad se app vrati u fokus (npr. otvoriš ga u dućanu), povuci promjene koje je partner napravio.
+  // When the app comes back into focus (e.g. you open it in the store), pull the partner's changes.
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
@@ -193,10 +195,10 @@ function Main() {
     [sheetId],
   );
 
-  /* ---------- Akcije ---------- */
+  /* ---------- Actions ---------- */
 
   async function handleSave(draft: Draft, photo: Blob | null, removePhoto: boolean) {
-    if (!sheetId || !snap) throw new Error('Spajza još nije učitana.');
+    if (!sheetId || !snap) throw new Error('The pantry has not loaded yet.');
     const existing = editing && editing !== 'new' ? editing : null;
     const oldPhotoId = existing?.photoId ?? '';
     let photoId = oldPhotoId;
@@ -236,7 +238,7 @@ function Main() {
   function handleConsume(item: Item) {
     const n = wholeQuantity(item.quantity);
     const decrement = n !== null && n > 1;
-    if (!decrement && !confirm(`"${item.name}" je potrošen/a? Maknut ću proizvod s popisa.`)) return;
+    if (!decrement && !confirm(`Used up "${item.name}"? It will be removed from the list.`)) return;
     requireAuth(async () => {
       setBusyId(item.id);
       try {
@@ -271,7 +273,7 @@ function Main() {
     setInvite(null);
   }
 
-  /** Ponovno dobivanje pristupa (npr. nakon što je partner opozvao app): otvori Picker za istu tablicu. */
+  /** Regain access (e.g. after the app was revoked): open the Picker for the same spreadsheet. */
   function regainAccess() {
     if (!sheetId) return;
     requireAuth(() => {
@@ -294,7 +296,7 @@ function Main() {
     setShowSettings(false);
   }
 
-  /* ---------- Prikaz ---------- */
+  /* ---------- View ---------- */
 
   const warnDays = snap?.settings.warnDays ?? 3;
 
@@ -307,16 +309,16 @@ function Main() {
     list.sort(
       (a, b) =>
         (a.days ?? Number.POSITIVE_INFINITY) - (b.days ?? Number.POSITIVE_INFINITY) ||
-        a.item.name.localeCompare(b.item.name, 'hr'),
+        a.item.name.localeCompare(b.item.name),
     );
     return list;
   }, [snap, warnDays]);
 
   const counts = useMemo(() => {
-    const c: Record<string, number> = { sve: rows.length, upozorenja: 0, expired: 0 };
+    const c: Record<string, number> = { all: rows.length, warnings: 0, expired: 0 };
     for (const r of rows) {
       c[r.item.category] = (c[r.item.category] ?? 0) + 1;
-      if (WARN_STATUSES.includes(r.status)) c.upozorenja++;
+      if (WARN_STATUSES.includes(r.status)) c.warnings++;
       if (r.status === 'expired') c.expired++;
     }
     return c;
@@ -325,8 +327,8 @@ function Main() {
   const visible = useMemo(() => {
     const q = fold(query.trim());
     return rows.filter((r) => {
-      if (filter === 'upozorenja' && !WARN_STATUSES.includes(r.status)) return false;
-      if (filter !== 'sve' && filter !== 'upozorenja' && r.item.category !== filter) return false;
+      if (filter === 'warnings' && !WARN_STATUSES.includes(r.status)) return false;
+      if (filter !== 'all' && filter !== 'warnings' && r.item.category !== filter) return false;
       if (q && !fold(`${r.item.name} ${r.item.note}`).includes(q)) return false;
       return true;
     });
@@ -359,26 +361,26 @@ function Main() {
   }
   if (!signedIn && !snap) return login;
 
-  const soon = counts.upozorenja - counts.expired;
+  const soon = counts.warnings - counts.expired;
   const lastSync = snap
-    ? new Date(snap.at).toLocaleString('hr-HR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
+    ? new Date(snap.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
     : '';
 
   return (
     <div className="app">
       <header className="topbar">
-        <h1>🥕 Spajza</h1>
+        <h1>🥕 {APP_NAME}</h1>
         <div className="topbar-actions">
           <button
             className="icon-btn"
-            title="Osvježi"
-            aria-label="Osvježi"
+            title="Refresh"
+            aria-label="Refresh"
             disabled={syncing}
             onClick={() => requireAuth(() => void refresh())}
           >
             <span className={syncing ? 'spin' : ''}>↻</span>
           </button>
-          <button className="icon-btn" title="Postavke" aria-label="Postavke" onClick={() => setShowSettings(true)}>
+          <button className="icon-btn" title="Settings" aria-label="Settings" onClick={() => setShowSettings(true)}>
             ⚙️
           </button>
         </div>
@@ -386,9 +388,9 @@ function Main() {
 
       {!signedIn && (
         <div className="banner warn">
-          <span>Prikazujem spremljeno stanje{lastSync && ` (${lastSync})`}.</span>
+          <span>Showing saved data{lastSync && ` (${lastSync})`}.</span>
           <button className="btn small" onClick={() => void doSignIn().catch(() => {})} disabled={!authReady}>
-            Prijavi se
+            Sign in
           </button>
         </div>
       )}
@@ -397,10 +399,10 @@ function Main() {
           <span>{error}</span>
           {accessLost && (
             <button className="btn small" onClick={regainAccess}>
-              Ponovno odaberi
+              Select again
             </button>
           )}
-          <button className="icon-btn" onClick={() => setError(null)} aria-label="Zatvori">
+          <button className="icon-btn" onClick={() => setError(null)} aria-label="Close">
             ✕
           </button>
         </div>
@@ -409,14 +411,14 @@ function Main() {
       {rows.length > 0 && (
         <button
           className={`summary ${counts.expired ? 'has-expired' : soon ? 'has-soon' : 'all-good'}`}
-          onClick={() => setFilter(counts.upozorenja ? 'upozorenja' : 'sve')}
+          onClick={() => setFilter(counts.warnings ? 'warnings' : 'all')}
         >
-          {counts.upozorenja === 0 ? (
-            <>✅ Ništa ne ističe u sljedećih {warnDays} dana</>
+          {counts.warnings === 0 ? (
+            <>✅ Nothing expires in the next {plural(warnDays, 'day')}</>
           ) : (
             <>
-              {counts.expired > 0 && <span>⛔ Isteklo: <b>{counts.expired}</b></span>}
-              {soon > 0 && <span>⚠️ Uskoro ističe: <b>{soon}</b></span>}
+              {counts.expired > 0 && <span>⛔ Expired: <b>{counts.expired}</b></span>}
+              {soon > 0 && <span>⚠️ Expiring soon: <b>{soon}</b></span>}
             </>
           )}
         </button>
@@ -426,19 +428,19 @@ function Main() {
         <input
           className="search"
           type="search"
-          placeholder="🔍 Traži…"
+          placeholder="🔍 Search…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         <div className="chips scroll">
-          <button className={`chip ${filter === 'sve' ? 'active' : ''}`} onClick={() => setFilter('sve')}>
-            Sve {counts.sve}
+          <button className={`chip ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>
+            All {counts.all}
           </button>
           <button
-            className={`chip warn ${filter === 'upozorenja' ? 'active' : ''}`}
-            onClick={() => setFilter('upozorenja')}
+            className={`chip warn ${filter === 'warnings' ? 'active' : ''}`}
+            onClick={() => setFilter('warnings')}
           >
-            ⚠️ Ističe {counts.upozorenja}
+            ⚠️ Expiring {counts.warnings}
           </button>
           {CATEGORIES.map((c) => (
             <button
@@ -468,14 +470,14 @@ function Main() {
           <div className="empty">
             {rows.length === 0
               ? syncing
-                ? 'Učitavam…'
-                : 'Još nema namirnica. Dodaj prvu tipkom +'
-              : 'Nema proizvoda za ovaj filter.'}
+                ? 'Loading…'
+                : 'No groceries yet. Add the first one with the + button.'
+              : 'Nothing matches this filter.'}
           </div>
         )}
       </main>
 
-      <button className="fab" aria-label="Dodaj proizvod" onClick={() => requireAuth(() => setEditing('new'))}>
+      <button className="fab" aria-label="Add item" onClick={() => requireAuth(() => setEditing('new'))}>
         +
       </button>
 

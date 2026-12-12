@@ -10,7 +10,7 @@ export function todayISO(): string {
   return toISO(new Date());
 }
 
-/** Prihvaća 2026-12-31, 31.12.2026(.) i 31/12/2026 (ako je netko ručno upisao u tablicu). */
+/** Accepts 2026-12-31, 31.12.2026(.) and 31/12/2026 (in case someone typed it into the sheet by hand). */
 export function parseDate(s: string | undefined | null): Date | null {
   if (!s) return null;
   const t = String(s).trim();
@@ -43,24 +43,23 @@ export function expiryStatus(s: string, warnDays: number): ExpiryStatus {
   return 'ok';
 }
 
-export function dana(n: number): string {
-  const a = Math.abs(n);
-  return a % 10 === 1 && a % 100 !== 11 ? 'dan' : 'dana';
+export function plural(n: number, word: string): string {
+  return `${n} ${word}${Math.abs(n) === 1 ? '' : 's'}`;
 }
 
 export function expiryLabel(s: string): string {
   const days = daysUntil(s);
-  if (days === null) return 'Bez roka';
-  if (days < -1) return `Isteklo prije ${-days} ${dana(days)}`;
-  if (days === -1) return 'Isteklo jučer';
-  if (days === 0) return 'Ističe danas';
-  if (days === 1) return 'Ističe sutra';
-  return `Još ${days} ${dana(days)}`;
+  if (days === null) return 'No expiry date';
+  if (days < -1) return `Expired ${plural(-days, 'day')} ago`;
+  if (days === -1) return 'Expired yesterday';
+  if (days === 0) return 'Expires today';
+  if (days === 1) return 'Expires tomorrow';
+  return `${plural(days, 'day')} left`;
 }
 
 export function formatDate(s: string): string {
   const d = parseDate(s);
-  return d ? `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}.` : '';
+  return d ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 }
 
 export function addDays(days: number): string {
