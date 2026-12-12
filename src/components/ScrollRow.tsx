@@ -54,7 +54,8 @@ export function ScrollRow({ children, label }: Props) {
   function scale() {
     const viewport = viewportRef.current!;
     const rail = railRef.current!;
-    const travel = rail.clientWidth * (1 - metrics.ratio);
+    const thumb = rail.firstElementChild as HTMLElement;
+    const travel = rail.clientWidth - thumb.offsetWidth;
     return travel > 0 ? (viewport.scrollWidth - viewport.clientWidth) / travel : 0;
   }
 
@@ -115,9 +116,10 @@ export function ScrollRow({ children, label }: Props) {
         >
           <div
             className="scroll-thumb"
+            // At least 24px wide so it stays easy to grab; always kept inside the track.
             style={{
-              width: `${metrics.ratio * 100}%`,
-              left: `${metrics.pos * (1 - metrics.ratio) * 100}%`,
+              width: `max(${metrics.ratio * 100}%, 24px)`,
+              left: `calc((100% - max(${metrics.ratio * 100}%, 24px)) * ${metrics.pos})`,
             }}
             onPointerDown={onThumbDown}
             onPointerMove={onThumbMove}

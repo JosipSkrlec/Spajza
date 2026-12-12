@@ -262,10 +262,11 @@ code {
   gap: 6px;
   width: max-content;
 }
+/* The rail element is a 14px touch target; only the thin 4px line in its middle is visible. The thumb sits exactly
+   inside that line. */
 .scroll-rail {
   position: relative;
-  height: 22px; /* generous touch target; the visible line is drawn by ::before */
-  margin-top: 2px;
+  height: 14px;
   cursor: pointer;
   touch-action: none;
 }
@@ -274,9 +275,9 @@ code {
   position: absolute;
   left: 0;
   right: 0;
-  top: 8px;
-  height: 6px;
-  border-radius: 3px;
+  top: 5px;
+  height: 4px;
+  border-radius: 2px;
   background: var(--border);
 }
 .scroll-rail:focus-visible {
@@ -286,13 +287,23 @@ code {
 }
 .scroll-thumb {
   position: absolute;
-  top: 4px;
-  height: 14px;
-  min-width: 36px;
-  border-radius: 7px;
+  top: 5px;
+  height: 4px;
+  border-radius: 2px;
   background: var(--primary);
+  opacity: 0.6;
   cursor: grab;
   touch-action: none;
+}
+/* Invisible, taller grab area so the thin thumb is still easy to catch with a finger. */
+.scroll-thumb::before {
+  content: '';
+  position: absolute;
+  inset: -5px 0;
+}
+.scroll-rail:hover .scroll-thumb,
+.scroll-thumb:active {
+  opacity: 1;
 }
 .scroll-thumb:active {
   cursor: grabbing;
