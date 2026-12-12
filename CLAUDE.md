@@ -36,9 +36,14 @@ Live: https://josipskrlec.github.io/Spajza/ · Repo: https://github.com/JosipSkr
 
 | Sheet | Content |
 |---|---|
-| `Items` | Row 1 headers: `ID, Name, Category, Quantity, Expiry, Photo, Added by, Added on, Note` (A..I). Category ∈ `fridge, freezer, pantry, other`. Expiry `YYYY-MM-DD` (parser also accepts `D.M.YYYY`). Photo = key in `Photos`. |
+| `Items` | Row 1 headers: `ID, Name, Category, Quantity, Expiry, Photo, Added by, Added on, Note, Icon` (A..J). Category = built-in `fridge, freezer, pantry, other` or a custom key `c_<id>`; unknown keys (deleted custom category) are shown as `other`, rows are not rewritten. Quantity is text: a bare number = pieces (`2`), otherwise `<amount> <unit>` with unit ∈ `g, dag, kg, ml, l` (`500 g`, `1,5 l`); old free text still works. Expiry `YYYY-MM-DD` (parser also accepts `D.M.YYYY`). Photo = key in `Photos`. Icon = emoji shown when there is no photo (J was added later; `listItems` writes the J1 header into older sheets). |
 | `Photos` | `A` = photo key (`p<id>`), `B..U` = base64 JPEG chunks. Photos are ~720 px, quality 0.62 (~50 KB). |
-| `Settings` | Key/value: `folderId`, `warnDays` (default 3). |
+| `Settings` | Key/value: `folderId`, `warnDays` (default 3), `categories` (JSON `[{key,label,icon}]`, custom categories, shared by the household; re-read before every change). |
+
+Barcode scanning (`src/barcode.ts`): browser `BarcodeDetector` only (Chrome on Android); the button is hidden where
+it is missing (iPhone, most desktops). A library for iPhone was deferred (user decision 2026-12-12). Lookup:
+Open Food Facts API v2, no key; only the barcode number is sent (stated in `privacy.html`). Barcodes never contain
+the expiry date. Emoji suggestions by name: `src/emoji.ts` (Croatian + English stems).
 
 All writes use `valueInputOption=RAW`. Rows are located by ID, re-reading column A before every update/delete,
 because the partner may have changed rows.
@@ -61,7 +66,8 @@ share, settings, `APP_NAME`, `CATEGORIES` · `src/photos.ts` compress, save/load
 `src/picker.ts` Picker + `openSharedInventory` · `src/i18n.tsx` translations (`useT()` in components, `tr()`
 elsewhere; default language **Croatian**; language saved in localStorage `spajza.lang`. **The language switch is
 hidden for now** (`LANG_SWITCH_ENABLED = false`, user decision 2026-12-12: Croatian only, English kept for later).
-Flip that flag to bring the switch back; keep both dictionaries up to date meanwhile) · `src/config.ts` env vars, invite link · `src/App.tsx` main screen ·
+Flip that flag to bring the switch back; keep both dictionaries up to date meanwhile) · `src/config.ts` env vars, invite link · `src/emoji.ts` emoji lists + name→emoji suggestion · `src/quantity.ts`
+amount/unit parsing · `src/barcode.ts` scanner support + Open Food Facts lookup · `src/App.tsx` main screen ·
 `src/components/` ItemForm, ItemCard, SettingsPanel, Screens (Login/Setup/Join/MissingConfig), Modal ·
 `design/icon.svg` (app icon source: cardboard box labelled "Špajza", an explicit user choice; the Š appears only on
 the icon. It is rendered with headless Chrome to `public/icon-192/512.png`, `icon-maskable-512.png` (full-bleed,

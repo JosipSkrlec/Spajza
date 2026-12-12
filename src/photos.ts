@@ -176,7 +176,7 @@ export function usePhotoUrl(key: string | undefined, retryKey?: unknown): string
 /* ---------- Downscaling ---------- */
 
 /** Shrinks a phone photo (often 3-8 MB) to a ~40-70 KB JPEG, plenty for display on a phone. */
-export async function compressImage(file: File, maxSize = 720, quality = 0.62): Promise<Blob> {
+export async function compressImage(file: Blob, maxSize = 720, quality = 0.62): Promise<Blob> {
   const src = URL.createObjectURL(file);
   try {
     const img = new Image();

@@ -1,9 +1,19 @@
 import { useState } from 'react';
 import { inviteLink } from '../config';
-import { APP_NAME, saveSetting, shareWith, type Settings } from '../inventory';
+import {
+  APP_NAME,
+  addCategory,
+  removeCategory,
+  saveSetting,
+  shareWith,
+  type CategoryDef,
+  type Settings,
+} from '../inventory';
+import { CATEGORY_EMOJIS } from '../emoji';
 import { LANG_SWITCH_ENABLED, useT } from '../i18n';
 import { Modal } from './Modal';
 import { LangSwitch } from './Screens';
+import { EmojiGrid } from './EmojiGrid';
 
 interface Props {
   spreadsheetId: string;
@@ -17,28 +27,56 @@ interface Props {
   onClose: () => void;
 }
 
-type Msg = { kind: 'ok' | 'error'; text: string };
+/** `key` says which action the message belongs to; category messages are shown inside their section. */
+type Msg = { kind: 'ok' | 'error'; text: string; key: string };
 
 export function SettingsPanel(p: Props) {
   const t = useT();
   const [warnDays, setWarnDays] = useState(String(p.settings?.warnDays ?? 3));
   const [shareEmail, setShareEmail] = useState('');
   const [invited, setInvited] = useState<string | null>(null);
+  const [catName, setCatName] = useState('');
+  const [catIcon, setCatIcon] = useState(CATEGORY_EMOJIS[0]);
+  const [showCatIcons, setShowCatIcons] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<Msg | null>(null);
   const link = inviteLink(p.spreadsheetId);
+  const customCategories = p.settings?.categories ?? [];
 
   async function run(key: string, fn: () => Promise<string>) {
     setBusy(key);
     setMsg(null);
     try {
-      setMsg({ kind: 'ok', text: await fn() });
+      setMsg({ kind: 'ok', text: await fn(), key });
     } catch (e) {
-      setMsg({ kind: 'error', text: e instanceof Error ? e.message : String(e) });
+      setMsg({ kind: 'error', text: e instanceof Error ? e.message : String(e), key });
     } finally {
       setBusy(null);
     }
   }
+
+  const categoriesChanged = (categories: CategoryDef[]) => {
+    if (p.settings) p.onSettingsChanged({ ...p.settings, categories });
+  };
+
+  const createCategory = () =>
+    run('cat', async () => {
+      const label = catName.trim();
+      if (!label) throw new Error(t.enterCategoryName);
+      categoriesChanged(await addCategory(p.spreadsheetId, label, catIcon));
+      setCatName('');
+      setShowCatIcons(false);
+      return t.categoryAdded(label);
+    });
+
+  const deleteCategory = (c: CategoryDef) => {
+    const label = c.label ?? c.key;
+    if (!confirm(t.confirmRemoveCategory(label))) return;
+    void run('cat', async () => {
+      categoriesChanged(await removeCategory(p.spreadsheetId, c.key));
+      return t.categoryRemoved(label);
+    });
+  };
 
   const saveWarn = () =>
     run('warn', async () => {
@@ -75,9 +113,9 @@ export function SettingsPanel(p: Props) {
     }
     try {
       await navigator.clipboard.writeText(link);
-      setMsg({ kind: 'ok', text: t.linkCopied });
+      setMsg({ kind: 'ok', text: t.linkCopied, key: 'link' });
     } catch {
-      setMsg({ kind: 'error', text: t.copyFailed });
+      setMsg({ kind: 'error', text: t.copyFailed, key: 'link' });
     }
   }
 
@@ -93,7 +131,7 @@ export function SettingsPanel(p: Props) {
             </button>
           </div>
         )}
-        {msg && <div className={`banner ${msg.kind === 'ok' ? 'ok' : 'error'}`}>{msg.text}</div>}
+        {msg && msg.key !== 'cat' && <div className={`banner ${msg.kind}`}>{msg.text}</div>}
 
         <section>
           <h3>{t.inviteTitle}</h3>
@@ -142,6 +180,64 @@ export function SettingsPanel(p: Props) {
               </button>
             </div>
           </label>
+        </section>
+
+        <section>
+          <h3>{t.categoriesTitle}</h3>
+          <p className="muted small">{t.categoriesNote}</p>
+          {customCategories.length > 0 && (
+            <ul className="category-list">
+              {customCategories.map((c) => (
+                <li key={c.key}>
+                  <span>
+                    {c.icon} {c.label}
+                  </span>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    title={t.deleteCategory}
+                    aria-label={`${t.deleteCategory}: ${c.label}`}
+                    onClick={() => deleteCategory(c)}
+                    disabled={!p.signedIn || busy !== null}
+                  >
+                    ✕
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="row">
+            <button
+              type="button"
+              className={`btn icon-pick ${showCatIcons ? 'primary' : ''}`}
+              title={t.chooseIcon}
+              aria-label={t.chooseIcon}
+              aria-expanded={showCatIcons}
+              onClick={() => setShowCatIcons((v) => !v)}
+            >
+              {catIcon}
+            </button>
+            <input
+              value={catName}
+              onChange={(e) => setCatName(e.target.value)}
+              placeholder={t.newCategoryPlaceholder}
+              maxLength={30}
+            />
+            <button className="btn primary" onClick={createCategory} disabled={!p.signedIn || busy !== null}>
+              {busy === 'cat' ? '…' : t.addCategory}
+            </button>
+          </div>
+          {showCatIcons && (
+            <EmojiGrid
+              options={CATEGORY_EMOJIS}
+              value={catIcon}
+              onPick={(e) => {
+                setCatIcon(e);
+                setShowCatIcons(false);
+              }}
+            />
+          )}
+          {msg && msg.key === 'cat' && <div className={`banner ${msg.kind}`}>{msg.text}</div>}
         </section>
 
         {LANG_SWITCH_ENABLED && (

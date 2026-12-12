@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { CATEGORIES, type Category, type Item } from '../inventory';
+import { allCategories, categoryInfo, categoryLabel, type Category, type CategoryDef, type Item } from '../inventory';
 import { addDays, addMonths, expiryLabel, formatDate } from '../dates';
 import { compressImage, usePhotoUrl } from '../photos';
-import { Modal } from './Modal';
-import { wholeQuantity } from './ItemCard';
+import { FOOD_EMOJIS, suggestEmoji } from '../emoji';
+import { UNITS, formatQuantity, parseQuantity, stepAmount, tryParseQuantity, type Unit } from '../quantity';
+import { barcodeSupported, fetchProductImage, lookupProduct } from '../barcode';
 import { useT } from '../i18n';
+import { Modal } from './Modal';
+import { EmojiGrid } from './EmojiGrid';
+import { BarcodeScanner } from './BarcodeScanner';
 
 export interface Draft {
   name: string;
@@ -12,10 +16,12 @@ export interface Draft {
   quantity: string;
   expiry: string;
   note: string;
+  icon: string;
 }
 
 interface Props {
   item: Item | null;
+  categories: CategoryDef[];
   signedIn: boolean;
   photoRetryKey: unknown;
   onSignIn: () => void;
@@ -35,20 +41,32 @@ const QUICK_DATES: (() => string)[] = [
   () => addMonths(12),
 ];
 
-export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDelete, onClose }: Props) {
+type Notice = { kind: 'busy' | 'ok' | 'warn' | 'error'; text: string };
+
+export function ItemForm({ item, categories, signedIn, photoRetryKey, onSignIn, onSave, onDelete, onClose }: Props) {
   const t = useT();
+  const initialQty = parseQuantity(item?.quantity ?? '1');
+
   const [name, setName] = useState(item?.name ?? '');
-  const [category, setCategory] = useState<Category>(item?.category ?? 'fridge');
-  const [quantity, setQuantity] = useState(item?.quantity ?? '1');
+  const [category, setCategory] = useState<Category>(item ? categoryInfo(item.category, categories).key : 'fridge');
+  const [amount, setAmount] = useState(initialQty.amount);
+  const [unit, setUnit] = useState<Unit>(initialQty.unit);
   const [expiry, setExpiry] = useState(item?.expiry ?? '');
   const [note, setNote] = useState(item?.note ?? '');
+  // Until the user picks an emoji themselves, it follows the name ("mlijeko" → 🥛).
+  const [pickedIcon, setPickedIcon] = useState(item?.icon ?? '');
+  const [iconTouched, setIconTouched] = useState(!!item?.icon);
+  const [showEmojis, setShowEmojis] = useState(false);
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState<'save' | 'delete' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const icon = iconTouched ? pickedIcon : suggestEmoji(name);
   const existingUrl = usePhotoUrl(item?.photoId, photoRetryKey);
   const shownPhoto = preview ?? (removePhoto ? null : existingUrl);
   const hasPhoto = !!preview || (!!item?.photoId && !removePhoto);
@@ -58,14 +76,11 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
   }, []);
 
-  async function onFile(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  async function applyPhoto(source: Blob) {
     setProcessing(true);
     setError(null);
     try {
-      const blob = await compressImage(file);
+      const blob = await compressImage(source);
       if (previewRef.current) URL.revokeObjectURL(previewRef.current);
       const url = URL.createObjectURL(blob);
       previewRef.current = url;
@@ -79,6 +94,12 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
     }
   }
 
+  function onFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) void applyPhoto(file);
+  }
+
   function clearPhoto() {
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
     previewRef.current = null;
@@ -87,10 +108,35 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
     setRemovePhoto(true);
   }
 
-  function stepQuantity(delta: number) {
-    const n = wholeQuantity(quantity) ?? (quantity.trim() === '' ? 0 : null);
-    if (n === null) return;
-    setQuantity(String(Math.max(1, n + delta)));
+  function pickIcon(e: string) {
+    setPickedIcon(e);
+    setIconTouched(true);
+    setShowEmojis(false);
+  }
+
+  async function onBarcode(code: string) {
+    setScanning(false);
+    setNotice({ kind: 'busy', text: t.lookingUp });
+    try {
+      const product = await lookupProduct(code);
+      if (!product) {
+        setNotice({ kind: 'warn', text: t.productNotFound(code) });
+        return;
+      }
+      setName(product.name);
+      const q = tryParseQuantity(product.quantity);
+      if (q) {
+        setAmount(q.amount);
+        setUnit(q.unit);
+      }
+      setNotice({ kind: 'ok', text: t.productFound(product.name) });
+      if (!hasPhoto) {
+        const img = await fetchProductImage(product.imageUrl);
+        if (img) await applyPhoto(img);
+      }
+    } catch {
+      setNotice({ kind: 'error', text: t.lookupFailed });
+    }
   }
 
   async function submit(e: FormEvent) {
@@ -102,7 +148,11 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
     setBusy('save');
     setError(null);
     try {
-      await onSave({ name: name.trim(), category, quantity: quantity.trim(), expiry, note: note.trim() }, photo, removePhoto);
+      await onSave(
+        { name: name.trim(), category, quantity: formatQuantity(amount, unit), expiry, note: note.trim(), icon },
+        photo,
+        removePhoto,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setBusy(null);
@@ -127,11 +177,33 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
   return (
     <Modal title={item ? t.editItem : t.newItem} onClose={onClose} locked={locked}>
       <form onSubmit={submit} className="form">
+        {barcodeSupported() &&
+          (scanning ? (
+            <BarcodeScanner onDetected={(code) => void onBarcode(code)} onCancel={() => setScanning(false)} />
+          ) : (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setNotice(null);
+                setScanning(true);
+              }}
+              disabled={notice?.kind === 'busy'}
+            >
+              {t.scanBarcode}
+            </button>
+          ))}
+        {notice && <div className={`banner ${notice.kind === 'busy' ? 'warn' : notice.kind}`}>{notice.text}</div>}
+
         <div className="photo-box">
           {shownPhoto ? (
             <img src={shownPhoto} alt="" />
+          ) : processing || hasPhoto ? (
+            <div className="photo-empty">{processing ? t.processingPhoto : t.loadingPhoto}</div>
+          ) : icon ? (
+            <div className="photo-empty photo-emoji">{icon}</div>
           ) : (
-            <div className="photo-empty">{processing ? t.processingPhoto : hasPhoto ? t.loadingPhoto : t.noPhoto}</div>
+            <div className="photo-empty">{t.noPhoto}</div>
           )}
           <div className="photo-actions">
             <label className="btn">
@@ -142,12 +214,21 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
               {t.gallery}
               <input type="file" accept="image/*" onChange={onFile} hidden />
             </label>
+            <button
+              type="button"
+              className={`btn ${showEmojis ? 'primary' : ''}`}
+              onClick={() => setShowEmojis((v) => !v)}
+              aria-expanded={showEmojis}
+            >
+              {icon ? `${icon} Emoji` : t.emojiButton}
+            </button>
             {hasPhoto && (
               <button type="button" className="btn ghost" onClick={clearPhoto}>
                 {t.removePhoto}
               </button>
             )}
           </div>
+          {showEmojis && <EmojiGrid options={FOOD_EMOJIS} value={icon} onPick={pickIcon} noneLabel={t.noEmoji} />}
         </div>
 
         <label className="field">
@@ -163,14 +244,14 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
         <div className="field">
           <span>{t.whereLabel}</span>
           <div className="segmented">
-            {CATEGORIES.map((c) => (
+            {allCategories(categories).map((c) => (
               <button
                 key={c.key}
                 type="button"
                 className={category === c.key ? 'active' : ''}
                 onClick={() => setCategory(c.key)}
               >
-                {c.icon} {t.categories[c.key]}
+                {c.icon} {categoryLabel(c)}
               </button>
             ))}
           </div>
@@ -196,13 +277,31 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
         <div className="field">
           <span>{t.quantityLabel}</span>
           <div className="qty">
-            <button type="button" className="btn" onClick={() => stepQuantity(-1)}>
+            <button type="button" className="btn" onClick={() => setAmount(stepAmount(amount, unit, -1, t.locale))}>
               −
             </button>
-            <input value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder={t.quantityPlaceholder} />
-            <button type="button" className="btn" onClick={() => stepQuantity(1)}>
+            <input
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder={t.quantityPlaceholder}
+              inputMode="decimal"
+            />
+            <button type="button" className="btn" onClick={() => setAmount(stepAmount(amount, unit, 1, t.locale))}>
               +
             </button>
+          </div>
+          <div className="chips">
+            {UNITS.map((u) => (
+              <button
+                key={u}
+                type="button"
+                className={`chip ${unit === u ? 'active' : ''}`}
+                aria-pressed={unit === u}
+                onClick={() => setUnit(u)}
+              >
+                {u === 'kom' ? t.pcs : u}
+              </button>
+            ))}
           </div>
         </div>
 

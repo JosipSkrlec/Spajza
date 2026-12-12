@@ -15,18 +15,39 @@ import { PHOTOS_SHEET, deletePhoto } from './photos';
 /** App name, also used as the name of the folder and spreadsheet on Drive. */
 export const APP_NAME = 'Spajza';
 
-export type Category = 'fridge' | 'freezer' | 'pantry' | 'other';
+/** A built-in key (fridge, freezer, pantry, other) or a custom category key (`c_<id>`). */
+export type Category = string;
 
-/** Category labels are translated: see `categories` in i18n.tsx. */
-export const CATEGORIES: { key: Category; icon: string }[] = [
+/**
+ * Built-in categories have no `label` (it is translated: `categories` in i18n.tsx).
+ * Custom categories are added by the users, stored in Settings → `categories` (JSON), and have a `label`.
+ */
+export interface CategoryDef {
+  key: Category;
+  icon: string;
+  label?: string;
+}
+
+export const CATEGORIES: CategoryDef[] = [
   { key: 'fridge', icon: '🧊' },
   { key: 'freezer', icon: '❄️' },
   { key: 'pantry', icon: '🥫' },
   { key: 'other', icon: '📦' },
 ];
+const OTHER = CATEGORIES[3];
 
-export function categoryInfo(key: string) {
-  return CATEGORIES.find((c) => c.key === key) ?? CATEGORIES[3];
+/** Built-in categories, then the custom ones, with "other" last. */
+export function allCategories(custom: CategoryDef[] = []): CategoryDef[] {
+  return [...CATEGORIES.slice(0, 3), ...custom, OTHER];
+}
+
+/** The category for a key; unknown keys (e.g. a deleted custom category) count as "other". */
+export function categoryInfo(key: string, custom: CategoryDef[] = []): CategoryDef {
+  return CATEGORIES.find((c) => c.key === key) ?? custom.find((c) => c.key === key) ?? OTHER;
+}
+
+export function categoryLabel(c: CategoryDef): string {
+  return c.label ?? (tr().categories as Record<string, string>)[c.key] ?? c.key;
 }
 
 export interface Item {
@@ -39,39 +60,57 @@ export interface Item {
   addedBy: string;
   addedAt: string;
   note: string;
+  icon: string; // emoji shown when there is no photo, or ''
 }
 
 export interface Settings {
   rootFolderId: string;
   warnDays: number;
+  categories: CategoryDef[];
 }
 
 const ITEMS = 'Items';
 const SETTINGS = 'Settings';
-const HEADERS = ['ID', 'Name', 'Category', 'Quantity', 'Expiry', 'Photo', 'Added by', 'Added on', 'Note'];
-const LAST_COL = 'I';
+const CATEGORIES_KEY = 'categories';
+const HEADERS = ['ID', 'Name', 'Category', 'Quantity', 'Expiry', 'Photo', 'Added by', 'Added on', 'Note', 'Icon'];
+const LAST_COL = 'J';
+const ICON_COL = 9; // index of "Icon" (column J), added after the first release
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3/files';
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 
 function itemToRow(i: Item): string[] {
-  return [i.id, i.name, i.category, i.quantity, i.expiry, i.photoId, i.addedBy, i.addedAt, i.note];
+  return [i.id, i.name, i.category, i.quantity, i.expiry, i.photoId, i.addedBy, i.addedAt, i.note, i.icon];
 }
 
 function rowToItem(r: unknown[]): Item {
   const s = (k: number) => (r[k] === undefined || r[k] === null ? '' : String(r[k]));
-  const cat = s(2).toLowerCase();
   return {
     id: s(0),
     name: s(1),
-    category: (CATEGORIES.some((c) => c.key === cat) ? cat : 'other') as Category,
+    // Kept as stored, even if unknown: categoryInfo() shows unknown keys as "other".
+    category: s(2).trim().toLowerCase() || 'other',
     quantity: s(3),
     expiry: normalizeDate(s(4)),
     photoId: s(5),
     addedBy: s(6),
     addedAt: s(7),
     note: s(8),
+    icon: s(ICON_COL).trim(),
   };
+}
+
+function parseCategories(raw: string | undefined): CategoryDef[] {
+  if (!raw) return [];
+  try {
+    const list = JSON.parse(raw);
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((c) => c && typeof c.key === 'string' && typeof c.label === 'string' && c.key && c.label)
+      .map((c) => ({ key: String(c.key), label: String(c.label), icon: typeof c.icon === 'string' ? c.icon : '🏷️' }));
+  } catch {
+    return [];
+  }
 }
 
 export function newId(): string {
@@ -134,7 +173,30 @@ export async function loadSettings(spreadsheetId: string): Promise<Settings> {
   return {
     rootFolderId: map.get('folderId') ?? '',
     warnDays: Number.isFinite(warn) && warn >= 0 ? warn : 3,
+    categories: parseCategories(map.get(CATEGORIES_KEY)),
   };
+}
+
+/**
+ * Adds a custom category. Re-reads the list first, because the partner may have changed it.
+ * Returns the new list.
+ */
+export async function addCategory(spreadsheetId: string, label: string, icon: string): Promise<CategoryDef[]> {
+  const { categories } = await loadSettings(spreadsheetId);
+  const folded = label.trim().toLowerCase();
+  const taken = allCategories(categories).some((c) => categoryLabel(c).toLowerCase() === folded);
+  if (taken) throw new Error(tr().errCategoryExists);
+  const next = [...categories, { key: `c_${newId()}`, label: label.trim(), icon }];
+  await saveSetting(spreadsheetId, CATEGORIES_KEY, JSON.stringify(next));
+  return next;
+}
+
+/** Removes a custom category. Its items keep the key and are shown under "other". Returns the new list. */
+export async function removeCategory(spreadsheetId: string, key: string): Promise<CategoryDef[]> {
+  const { categories } = await loadSettings(spreadsheetId);
+  const next = categories.filter((c) => c.key !== key);
+  await saveSetting(spreadsheetId, CATEGORIES_KEY, JSON.stringify(next));
+  return next;
 }
 
 export async function saveSetting(spreadsheetId: string, key: string, value: string): Promise<void> {
@@ -165,8 +227,15 @@ export async function shareWith(settings: Settings | null, spreadsheetId: string
 /* ---------- Items ---------- */
 
 export async function listItems(spreadsheetId: string): Promise<Item[]> {
-  const rows = await getValues(spreadsheetId, `${ITEMS}!A2:${LAST_COL}`);
-  return rows.filter((r) => r[0] && r[1]).map(rowToItem);
+  const rows = await getValues(spreadsheetId, `${ITEMS}!A1:${LAST_COL}`);
+  // Pantries created before the "Icon" column existed: add its header once (the data itself just works).
+  if (rows.length && String(rows[0][ICON_COL] ?? '') !== HEADERS[ICON_COL]) {
+    void setValues(spreadsheetId, `${ITEMS}!${LAST_COL}1`, [[HEADERS[ICON_COL]]]).catch(() => {});
+  }
+  return rows
+    .slice(1)
+    .filter((r) => r[0] && r[1])
+    .map(rowToItem);
 }
 
 async function requireRow(spreadsheetId: string, id: string): Promise<number> {

@@ -111,7 +111,7 @@ const en = {
   expiryLabel: 'Expiry date',
   noExpiry: 'No expiry',
   quantityLabel: 'Quantity',
-  quantityPlaceholder: 'e.g. 2, 500 g, 1 l',
+  quantityPlaceholder: 'e.g. 2',
   noteLabel: 'Note',
   notePlaceholder: "e.g. opened, for Friday's lunch",
   addedBy: (who: string, date: string) => `Added by ${who}${date ? ` on ${date}` : ''}`,
@@ -152,7 +152,34 @@ const en = {
   disconnect: 'Disconnect pantry',
   languageTitle: '🌐 Language',
 
+  // Quantity units and emoji
+  pcs: 'pcs',
+  emojiButton: '😀 Emoji',
+  noEmoji: 'No emoji',
+
+  // Barcode
+  scanBarcode: '🔎 Scan barcode',
+  scanHint: 'Point the camera at the barcode.',
+  cameraError: 'Could not open the camera. Allow camera access for this site.',
+  lookingUp: 'Looking up the product…',
+  productFound: (name: string) => `Found: ${name}. Check the details and add the expiry date.`,
+  productNotFound: (code: string) => `Product ${code} is not in the Open Food Facts database. Enter the name yourself.`,
+  lookupFailed: 'Product lookup failed. Check your internet connection.',
+
+  // Custom categories
+  categoriesTitle: '🗂️ Categories',
+  categoriesNote: 'The default categories are always there. Categories you add are shared with everyone in this pantry.',
+  newCategoryPlaceholder: 'e.g. Cellar',
+  addCategory: 'Add',
+  chooseIcon: 'Choose an icon',
+  enterCategoryName: 'Enter a category name.',
+  categoryAdded: (label: string) => `Category "${label}" added.`,
+  categoryRemoved: (label: string) => `Category "${label}" deleted. Its items are now under "Other".`,
+  confirmRemoveCategory: (label: string) => `Delete the category "${label}"? Its items will move to "Other".`,
+  deleteCategory: 'Delete category',
+
   // Errors from the Google / data layer
+  errCategoryExists: 'A category with that name already exists.',
   errGsiLoad: 'Google sign-in failed to load. Check your internet connection.',
   errSignInCancelled: 'Sign-in was cancelled.',
   errPopupBlocked: 'The browser blocked the sign-in window. Allow pop-ups for this site.',
@@ -264,7 +291,7 @@ const hr: Dict = {
   expiryLabel: 'Rok trajanja',
   noExpiry: 'Bez roka',
   quantityLabel: 'Količina',
-  quantityPlaceholder: 'npr. 2, 500 g, 1 l',
+  quantityPlaceholder: 'npr. 2',
   noteLabel: 'Bilješka',
   notePlaceholder: 'npr. otvoreno, za ručak u petak',
   addedBy: (who: string, date: string) => `Dodao/la: ${who}${date ? `, ${date}` : ''}`,
@@ -305,6 +332,30 @@ const hr: Dict = {
   disconnect: 'Odspoji špajzu',
   languageTitle: '🌐 Jezik',
 
+  pcs: 'kom',
+  emojiButton: '😀 Emoji',
+  noEmoji: 'Bez emojija',
+
+  scanBarcode: '🔎 Skeniraj barkod',
+  scanHint: 'Usmjeri kameru prema barkodu.',
+  cameraError: 'Kamera se nije mogla otvoriti. Dopusti pristup kameri za ovu stranicu.',
+  lookingUp: 'Tražim proizvod…',
+  productFound: (name: string) => `Pronađeno: ${name}. Provjeri podatke i dodaj rok trajanja.`,
+  productNotFound: (code: string) => `Proizvod ${code} nije u bazi Open Food Facts. Upiši naziv ručno.`,
+  lookupFailed: 'Traženje proizvoda nije uspjelo. Provjeri internetsku vezu.',
+
+  categoriesTitle: '🗂️ Kategorije',
+  categoriesNote: 'Zadane kategorije uvijek postoje. Kategorije koje dodaš vide svi u ovoj špajzi.',
+  newCategoryPlaceholder: 'npr. Podrum',
+  addCategory: 'Dodaj',
+  chooseIcon: 'Odaberi ikonu',
+  enterCategoryName: 'Upiši naziv kategorije.',
+  categoryAdded: (label: string) => `Kategorija „${label}” je dodana.`,
+  categoryRemoved: (label: string) => `Kategorija „${label}” je obrisana. Njezine namirnice sad su pod „Ostalo”.`,
+  confirmRemoveCategory: (label: string) => `Obrisati kategoriju „${label}”? Njezine namirnice prelaze u „Ostalo”.`,
+  deleteCategory: 'Obriši kategoriju',
+
+  errCategoryExists: 'Kategorija s tim nazivom već postoji.',
   errGsiLoad: 'Google prijava se nije učitala. Provjeri internetsku vezu.',
   errSignInCancelled: 'Prijava je otkazana.',
   errPopupBlocked: 'Preglednik je blokirao prozor za prijavu. Dopusti skočne prozore za ovu stranicu.',

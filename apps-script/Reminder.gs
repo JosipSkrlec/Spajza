@@ -21,6 +21,7 @@ const CATEGORIES = { fridge: 'Fridge', freezer: 'Freezer', pantry: 'Pantry', oth
 function sendReminder() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const warnDays = readSetting_(ss, 'warnDays', 3);
+  const categories = readCategories_(ss);
   const sheet = ss.getSheetByName('Items');
   if (!sheet) throw new Error('The "Items" sheet is missing.');
 
@@ -38,7 +39,7 @@ function sendReminder() {
     const entry = {
       name: name,
       days: days,
-      category: CATEGORIES[String(r[2])] || 'Other',
+      category: categories[String(r[2])] || 'Other',
       quantity: String(r[3] || ''),
       expiry: Utilities.formatDate(expiry, Session.getScriptTimeZone(), 'd MMM yyyy'),
     };
@@ -76,12 +77,29 @@ function setUpDailyReminder() {
   ScriptApp.newTrigger('sendReminder').timeBased().everyDays(1).atHour(SEND_HOUR).create();
 }
 
-function readSetting_(ss, key, fallback) {
+function readSettingRaw_(ss, key) {
   const sheet = ss.getSheetByName('Settings');
-  if (!sheet) return fallback;
+  if (!sheet) return '';
   const r = sheet.getDataRange().getValues().find(function (x) { return String(x[0]).trim() === key; });
-  const n = r ? parseInt(r[1], 10) : NaN;
+  return r ? String(r[1]) : '';
+}
+
+function readSetting_(ss, key, fallback) {
+  const n = parseInt(readSettingRaw_(ss, key), 10);
   return isNaN(n) ? fallback : n;
+}
+
+/** Built-in category names plus the custom categories added in the app (Settings → "categories", JSON). */
+function readCategories_(ss) {
+  const names = Object.assign({}, CATEGORIES);
+  try {
+    JSON.parse(readSettingRaw_(ss, 'categories') || '[]').forEach(function (c) {
+      if (c && c.key && c.label) names[c.key] = c.label;
+    });
+  } catch (e) {
+    /* ignore a malformed value */
+  }
+  return names;
 }
 
 function parseDate_(v) {

@@ -13,8 +13,10 @@ import {
 } from './google';
 import {
   APP_NAME,
-  CATEGORIES,
   addItem,
+  allCategories,
+  categoryInfo,
+  categoryLabel,
   deleteItem,
   listItems,
   loadSettings,
@@ -26,6 +28,7 @@ import {
 } from './inventory';
 import { daysUntil, expiryStatus, todayISO, type ExpiryStatus } from './dates';
 import { tr, useT } from './i18n';
+import { fold } from './emoji';
 import { deletePhoto, savePhoto, setPhotoSource } from './photos';
 import { openSharedInventory } from './picker';
 import { ItemCard, wholeQuantity } from './components/ItemCard';
@@ -46,7 +49,14 @@ const snapKey = (id: string) => `inv.cache.${id}`;
 function loadSnapshot(id: string): Snapshot | null {
   try {
     const raw = localStorage.getItem(snapKey(id));
-    return raw ? (JSON.parse(raw) as Snapshot) : null;
+    if (!raw) return null;
+    const s = JSON.parse(raw) as Snapshot;
+    // Snapshots saved by older versions lack newer fields.
+    return {
+      ...s,
+      items: s.items.map((i) => ({ ...i, icon: i.icon ?? '' })),
+      settings: { ...s.settings, categories: s.settings.categories ?? [] },
+    };
   } catch {
     return null;
   }
@@ -59,10 +69,6 @@ function saveSnapshot(id: string, s: Snapshot) {
     /* storage full – not critical */
   }
 }
-
-/** Lowercase and strip diacritics, so search matches "cokolada" to "čokolada". */
-const fold = (s: string) =>
-  s.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/\p{Diacritic}/gu, '');
 
 const WARN_STATUSES: ExpiryStatus[] = ['expired', 'today', 'soon'];
 
@@ -301,10 +307,13 @@ function Main() {
   /* ---------- View ---------- */
 
   const warnDays = snap?.settings.warnDays ?? 3;
+  const customCategories = useMemo(() => snap?.settings.categories ?? [], [snap]);
 
   const rows = useMemo(() => {
     const list = (snap?.items ?? []).map((item) => ({
       item,
+      // Items of a deleted custom category count as "other".
+      category: categoryInfo(item.category, customCategories).key,
       status: expiryStatus(item.expiry, warnDays),
       days: daysUntil(item.expiry),
     }));
@@ -314,12 +323,12 @@ function Main() {
         a.item.name.localeCompare(b.item.name),
     );
     return list;
-  }, [snap, warnDays]);
+  }, [snap, warnDays, customCategories]);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: rows.length, warnings: 0, expired: 0 };
     for (const r of rows) {
-      c[r.item.category] = (c[r.item.category] ?? 0) + 1;
+      c[r.category] = (c[r.category] ?? 0) + 1;
       if (WARN_STATUSES.includes(r.status)) c.warnings++;
       if (r.status === 'expired') c.expired++;
     }
@@ -330,7 +339,7 @@ function Main() {
     const q = fold(query.trim());
     return rows.filter((r) => {
       if (filter === 'warnings' && !WARN_STATUSES.includes(r.status)) return false;
-      if (filter !== 'all' && filter !== 'warnings' && r.item.category !== filter) return false;
+      if (filter !== 'all' && filter !== 'warnings' && r.category !== filter) return false;
       if (q && !fold(`${r.item.name} ${r.item.note}`).includes(q)) return false;
       return true;
     });
@@ -446,13 +455,13 @@ function Main() {
           >
             ⚠️ {t.expiring} {counts.warnings}
           </button>
-          {CATEGORIES.map((c) => (
+          {allCategories(customCategories).map((c) => (
             <button
               key={c.key}
               className={`chip ${filter === c.key ? 'active' : ''}`}
               onClick={() => setFilter(c.key)}
             >
-              {c.icon} {t.categories[c.key]} {counts[c.key] ?? 0}
+              {c.icon} {categoryLabel(c)} {counts[c.key] ?? 0}
             </button>
           ))}
         </div>
@@ -463,6 +472,7 @@ function Main() {
           <ItemCard
             key={r.item.id}
             item={r.item}
+            categories={customCategories}
             status={r.status}
             photoRetryKey={signedIn}
             busy={busyId === r.item.id}
@@ -488,6 +498,7 @@ function Main() {
       {editing && (
         <ItemForm
           item={editing === 'new' ? null : editing}
+          categories={customCategories}
           signedIn={signedIn}
           photoRetryKey={signedIn}
           onSignIn={() => void doSignIn().catch(() => {})}

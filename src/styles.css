@@ -513,6 +513,76 @@ code {
   flex-wrap: wrap;
 }
 
+.photo-emoji {
+  font-size: 4.5rem;
+  line-height: 1;
+}
+
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  gap: 4px;
+  padding: 10px;
+  max-height: 220px;
+  overflow-y: auto;
+  background: var(--surface);
+  border-radius: 10px;
+}
+.emoji-grid button {
+  height: 42px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+.emoji-grid button.active {
+  border-color: var(--primary);
+  background: var(--green-bg);
+}
+.emoji-grid .emoji-none {
+  grid-column: 1 / -1;
+  font-size: 0.9rem;
+  border-color: var(--border);
+}
+
+.scanner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: center;
+}
+.scanner video {
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+  border-radius: var(--radius);
+  background: #000;
+}
+
+.category-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.category-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 6px 6px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.btn.icon-pick {
+  width: 52px;
+  padding: 0;
+  font-size: 1.4rem;
+}
+
 .segmented {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
