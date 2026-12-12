@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { isSignedIn } from './google';
+import { tr } from './i18n';
 import { appendValues, batchGetValues, deleteRow, findRow, getValues, sheetIdByTitle } from './sheets';
 
 /**
@@ -34,7 +35,7 @@ function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).split(',')[1] ?? '');
-    r.onerror = () => reject(new Error('Could not read the photo.'));
+    r.onerror = () => reject(new Error(tr().errPhotoRead));
     r.readAsDataURL(blob);
   });
 }
@@ -64,7 +65,7 @@ export async function savePhoto(spreadsheetId: string, key: string, blob: Blob):
   const b64 = await blobToBase64(blob);
   const chunks: string[] = [];
   for (let i = 0; i < b64.length; i += CHUNK) chunks.push(b64.slice(i, i + CHUNK));
-  if (chunks.length > MAX_CHUNKS) throw new Error('The photo is too large.');
+  if (chunks.length > MAX_CHUNKS) throw new Error(tr().errPhotoTooLarge);
   await sheetIdByTitle(spreadsheetId, PHOTOS_SHEET, true); // make sure the "Photos" sheet exists
   await appendValues(spreadsheetId, `${PHOTOS_SHEET}!A:${LAST_COL}`, [[key, ...chunks]]);
   await rememberPhoto(key, blob);
@@ -188,10 +189,10 @@ export async function compressImage(file: File, maxSize = 720, quality = 0.62): 
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas is not available');
+    if (!ctx) throw new Error(tr().errPhotoProcess);
     ctx.drawImage(img, 0, 0, w, h);
     return await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not process the photo.'))), 'image/jpeg', quality),
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(tr().errPhotoProcess))), 'image/jpeg', quality),
     );
   } finally {
     URL.revokeObjectURL(src);

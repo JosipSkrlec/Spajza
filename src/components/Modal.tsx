@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { useT } from '../i18n';
 
 interface Props {
   title: string;
@@ -8,6 +9,7 @@ interface Props {
 }
 
 export function Modal({ title, onClose, locked, children }: Props) {
+  const t = useT();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !locked) onClose();
@@ -26,7 +28,7 @@ export function Modal({ title, onClose, locked, children }: Props) {
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} disabled={locked} aria-label="Close">
+          <button type="button" className="icon-btn" onClick={onClose} disabled={locked} aria-label={t.close}>
             ✕
           </button>
         </div>

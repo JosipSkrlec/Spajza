@@ -1,4 +1,5 @@
 import { gjson } from './google';
+import { tr } from './i18n';
 
 /** Thin wrapper around the Google Sheets API. */
 export const SHEETS_API = 'https://sheets.googleapis.com/v4/spreadsheets';
@@ -54,7 +55,7 @@ export async function sheetIdByTitle(spreadsheetId: string, title: string, creat
   if (!map.has(title)) map = await loadSheetIds(spreadsheetId);
   const id = map.get(title);
   if (id !== undefined) return id;
-  if (!create) throw new Error(`The spreadsheet is missing the "${title}" sheet.`);
+  if (!create) throw new Error(tr().errMissingSheet(title));
   await batchUpdate(spreadsheetId, [{ addSheet: { properties: { title } } }]);
   map = await loadSheetIds(spreadsheetId);
   return map.get(title)!;

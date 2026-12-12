@@ -1,4 +1,6 @@
-export type ExpiryStatus = 'expired' | 'today' | 'soon' | 'ok' | 'none';
+import { tr } from './i18n';
+
+export type ExpiryStatus ='expired' | 'today' | 'soon' | 'ok' | 'none';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -43,23 +45,20 @@ export function expiryStatus(s: string, warnDays: number): ExpiryStatus {
   return 'ok';
 }
 
-export function plural(n: number, word: string): string {
-  return `${n} ${word}${Math.abs(n) === 1 ? '' : 's'}`;
-}
-
 export function expiryLabel(s: string): string {
+  const t = tr();
   const days = daysUntil(s);
-  if (days === null) return 'No expiry date';
-  if (days < -1) return `Expired ${plural(-days, 'day')} ago`;
-  if (days === -1) return 'Expired yesterday';
-  if (days === 0) return 'Expires today';
-  if (days === 1) return 'Expires tomorrow';
-  return `${plural(days, 'day')} left`;
+  if (days === null) return t.noExpiryDate;
+  if (days < -1) return t.expiredDaysAgo(-days);
+  if (days === -1) return t.expiredYesterday;
+  if (days === 0) return t.expiresToday;
+  if (days === 1) return t.expiresTomorrow;
+  return t.daysLeft(days);
 }
 
 export function formatDate(s: string): string {
   const d = parseDate(s);
-  return d ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  return d ? d.toLocaleDateString(tr().locale, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 }
 
 export function addDays(days: number): string {

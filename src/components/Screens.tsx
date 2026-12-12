@@ -2,12 +2,37 @@ import { useState } from 'react';
 import { extractSpreadsheetId } from '../config';
 import { APP_NAME, createInventory } from '../inventory';
 import { openSharedInventory } from '../picker';
+import { LANG_SWITCH_ENABLED, LANGS, setLang, useT, getLang } from '../i18n';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** App icon: a cardboard box labelled "Špajza" (source: design/icon.svg). */
 export const LOGO_URL = `${import.meta.env.BASE_URL}icon-192.png`;
+const LOGO_URL_LARGE = `${import.meta.env.BASE_URL}icon-512.png`;
 
+/** English / Croatian toggle (renders nothing while LANG_SWITCH_ENABLED is false). */
+export function LangSwitch() {
+  const t = useT();
+  const current = getLang();
+  if (!LANG_SWITCH_ENABLED) return null;
+  return (
+    <div className="lang-switch" role="group" aria-label={t.language}>
+      {LANGS.map((l) => (
+        <button
+          key={l.key}
+          type="button"
+          className={`chip ${current === l.key ? 'active' : ''}`}
+          aria-pressed={current === l.key}
+          onClick={() => setLang(l.key)}
+        >
+          {l.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Developer-facing screen (the build is missing its config), so it is English only. */
 export function MissingConfig() {
   return (
     <div className="center-screen">
@@ -31,25 +56,26 @@ interface LoginProps {
 }
 
 export function LoginScreen({ ready, error, invited, onSignIn }: LoginProps) {
+  const t = useT();
   return (
     <div className="center-screen">
       <div className="panel">
-        <img className="logo-img" src={LOGO_URL} alt="" />
-        <h1>{APP_NAME}</h1>
+        <img className="logo-img big" src={LOGO_URL_LARGE} alt={APP_NAME} />
         {invited ? (
           <p>
-            <b>You have been invited to a shared pantry.</b> Sign in with the Google account the invite was sent to.
+            <b>{t.invitedTitle}</b> {t.invitedBody}
           </p>
         ) : (
-          <p className="muted">Keep track of the groceries you have at home and when they expire. Your data stays on your own Google Drive.</p>
+          <p className="muted">{t.tagline}</p>
         )}
         <button className="btn primary big" onClick={onSignIn} disabled={!ready}>
-          {ready ? 'Sign in with Google' : 'Loading…'}
+          {ready ? t.signInWithGoogle : t.loading}
         </button>
         {error && <div className="banner error">{error}</div>}
         <a className="muted small" href="./privacy.html">
-          Privacy: your data stays on your Google Drive
+          {t.privacyLink}
         </a>
+        <LangSwitch />
       </div>
     </div>
   );
@@ -65,6 +91,7 @@ interface JoinProps {
 
 /** Screen shown after opening an invite link. */
 export function JoinScreen({ spreadsheetId, email, hasOwnInventory, onJoined, onCancel }: JoinProps) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -83,19 +110,17 @@ export function JoinScreen({ spreadsheetId, email, hasOwnInventory, onJoined, on
     <div className="center-screen">
       <div className="panel">
         <div className="logo">🤝</div>
-        <h1>Pantry invite</h1>
-        {email && <p className="muted small">Signed in as {email}</p>}
-        <p>
-          Click below. If a Google window opens, select <b>{APP_NAME}</b> and click <b>Select</b>. You only need to do this
-          once.
-        </p>
+        <h1>{t.joinTitle}</h1>
+        {email && <p className="muted small">{t.signedInAs(email)}</p>}
+        <p>{t.joinBody(APP_NAME)}</p>
         <button className="btn primary big" onClick={join} disabled={busy}>
-          {busy ? 'Joining…' : 'Join'}
+          {busy ? t.joining : t.join}
         </button>
         {error && <div className="banner error">{error}</div>}
         <button className="btn ghost" onClick={onCancel} disabled={busy}>
-          {hasOwnInventory ? 'No, stay on my pantry' : 'Cancel'}
+          {hasOwnInventory ? t.stayOnMine : t.cancel}
         </button>
+        <LangSwitch />
       </div>
     </div>
   );
@@ -108,6 +133,7 @@ interface SetupProps {
 }
 
 export function SetupScreen({ email, onConnected, onSignOut }: SetupProps) {
+  const t = useT();
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState<'create' | 'join' | 'pick' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -128,7 +154,7 @@ export function SetupScreen({ email, onConnected, onSignOut }: SetupProps) {
   const join = () =>
     run('join', async () => {
       const id = extractSpreadsheetId(link);
-      if (!id) throw new Error('That does not look like an invite link. Paste the whole link you received.');
+      if (!id) throw new Error(t.badInviteLink);
       return openSharedInventory(id, email);
     });
 
@@ -138,35 +164,33 @@ export function SetupScreen({ email, onConnected, onSignOut }: SetupProps) {
     <div className="center-screen">
       <div className="panel">
         <img className="logo-img" src={LOGO_URL} alt="" />
-        <h1>Welcome!</h1>
-        {email && <p className="muted small">Signed in as {email}</p>}
+        <h1>{t.welcome}</h1>
+        {email && <p className="muted small">{t.signedInAs(email)}</p>}
 
-        <h3>New pantry</h3>
-        <p className="muted">
-          I will create a <b>{APP_NAME}</b> folder on your Google Drive with a spreadsheet that stores everything,
-          including photos.
-        </p>
+        <h3>{t.newPantry}</h3>
+        <p className="muted">{t.newPantryBody(APP_NAME)}</p>
         <button className="btn primary big" onClick={create} disabled={busy !== null}>
-          {busy === 'create' ? 'Creating…' : 'Create my pantry'}
+          {busy === 'create' ? t.creating : t.createMine}
         </button>
 
-        <div className="divider">or</div>
+        <div className="divider">{t.or}</div>
 
-        <h3>Join someone's pantry</h3>
-        <p className="muted">Paste the invite link you received.</p>
+        <h3>{t.joinSomeone}</h3>
+        <p className="muted">{t.pasteInvite}</p>
         <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…?join=…" />
         <button className="btn big" onClick={join} disabled={busy !== null || !link.trim()}>
-          {busy === 'join' ? 'Joining…' : 'Join'}
+          {busy === 'join' ? t.joining : t.join}
         </button>
         <button className="btn ghost" onClick={pick} disabled={busy !== null}>
-          {busy === 'pick' ? 'Opening…' : 'No link? Select it from Google Drive'}
+          {busy === 'pick' ? t.opening : t.noLink}
         </button>
 
         {error && <div className="banner error">{error}</div>}
 
         <button className="btn ghost" onClick={onSignOut} disabled={busy !== null}>
-          Sign out
+          {t.signOut}
         </button>
+        <LangSwitch />
       </div>
     </div>
   );

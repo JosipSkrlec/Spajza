@@ -1,4 +1,5 @@
 import { CLIENT_ID } from './config';
+import { tr } from './i18n';
 
 /**
  * Sign-in via Google Identity Services (token model, entirely in the browser, no server).
@@ -79,7 +80,7 @@ function waitForGis(): Promise<GoogleOAuth2> {
     const check = () => {
       const g = (window as any).google?.accounts?.oauth2;
       if (g) resolve(g);
-      else if (Date.now() - started > 15_000) reject(new Error('Google sign-in failed to load. Check your internet connection.'));
+      else if (Date.now() - started > 15_000) reject(new Error(tr().errGsiLoad));
       else setTimeout(check, 100);
     };
     check();
@@ -109,12 +110,13 @@ async function doInitAuth(): Promise<void> {
     error_callback: (err: any) => {
       const p = pending;
       pending = null;
+      const t = tr();
       const msg =
         err?.type === 'popup_closed'
-          ? 'Sign-in was cancelled.'
+          ? t.errSignInCancelled
           : err?.type === 'popup_failed_to_open'
-            ? 'The browser blocked the sign-in window. Allow pop-ups for this site.'
-            : `Sign-in failed (${err?.type ?? 'unknown error'}).`;
+            ? t.errPopupBlocked
+            : t.errSignInFailed(err?.type ?? '');
       p?.reject(new Error(msg));
     },
   });
@@ -128,7 +130,7 @@ async function handleTokenResponse(resp: any) {
     return;
   }
   if (!oauth2.hasGrantedAllScopes(resp, SCOPE)) {
-    p?.reject(new Error('The app needs permission to work (the Google Drive checkbox on the sign-in screen).'));
+    p?.reject(new Error(tr().errNeedsPermission));
     return;
   }
   current = {
@@ -156,10 +158,10 @@ async function handleTokenResponse(resp: any) {
 /** Must be called directly from an onClick handler. */
 export function signIn(): Promise<void> {
   if (!tokenClient) {
-    return Promise.reject(new Error('Google sign-in is not ready yet. Try again in a moment.'));
+    return Promise.reject(new Error(tr().errNotReady));
   }
   return new Promise((resolve, reject) => {
-    pending?.reject(new Error('Sign-in was cancelled.'));
+    pending?.reject(new Error(tr().errSignInCancelled));
     pending = { resolve, reject };
     tokenClient.requestAccessToken({ prompt: '', login_hint: current?.email });
   });
@@ -188,7 +190,7 @@ function expireToken() {
 export async function gfetch(url: string, init: RequestInit = {}): Promise<Response> {
   if (!isSignedIn() || !current) {
     expireToken();
-    throw new AuthError('Your session has expired. Please sign in again.');
+    throw new AuthError(tr().errSessionExpired);
   }
   const headers = new Headers(init.headers);
   headers.set('Authorization', `Bearer ${current.token}`);
@@ -198,7 +200,7 @@ export async function gfetch(url: string, init: RequestInit = {}): Promise<Respo
   const res = await fetch(url, { ...init, headers });
   if (res.status === 401) {
     expireToken();
-    throw new AuthError('Your session has expired. Please sign in again.');
+    throw new AuthError(tr().errSessionExpired);
   }
   if (!res.ok) {
     let msg = '';
@@ -209,12 +211,12 @@ export async function gfetch(url: string, init: RequestInit = {}): Promise<Respo
       /* ignore */
     }
     if (/has not been used|is disabled|SERVICE_DISABLED/i.test(msg)) {
-      throw new Error(`An API is not enabled in the Google Cloud Console: ${msg}`);
+      throw new Error(tr().errApiDisabled(msg));
     }
     if (res.status === 403 || res.status === 404) {
-      throw new AccessError(msg || 'You do not have access to this file.');
+      throw new AccessError(msg || tr().errNoAccess);
     }
-    throw new Error(msg || `Error ${res.status}`);
+    throw new Error(msg || tr().errHttp(res.status));
   }
   return res;
 }

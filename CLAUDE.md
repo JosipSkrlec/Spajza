@@ -6,8 +6,11 @@ Live: https://josipskrlec.github.io/Spajza/ · Repo: https://github.com/JosipSkr
 ## Working with the user
 
 - The user (Josip) **chats in Croatian**, so reply in Croatian.
-- **Everything written into the project is in English**: UI strings, errors, code comments, README, privacy page,
-  Apps Script, sheet/column names.
+- **Everything written into the project is in English**: code comments, README, privacy page, Apps Script,
+  sheet/column names. The **UI is bilingual (English + Croatian)**, switchable by the user: every UI string and
+  user-facing error lives in `src/i18n.tsx` (`en` is the source, `hr` must have the same keys, enforced by the type).
+  Never hard-code UI text in components; add a key to both dictionaries. Developer-only messages (missing env vars)
+  stay English.
 - The user is not a Google Cloud expert. Explain console steps click-by-click, and say *why* each step is needed.
 - App name is **Spajza**, without "Š", everywhere (explicit user decision). Repo/package name: `spajza` / `Spajza`.
 
@@ -47,14 +50,18 @@ because the partner may have changed rows.
   `requireAuth()` triggers sign-in inside a click, because popups need a user gesture.
 - 401 → `AuthError` (token expired). 403/404 → `AccessError` (no access → offer Picker). "API not enabled" errors
   are surfaced as-is.
-- Service worker `public/sw.js`: network-first for HTML, cache-first for hashed assets. Bump `CACHE` when changing
+- Service worker `public/sw.js`: cache-first only for hashed files in `/assets/`; everything else (HTML, icons,
+  manifest) is network-first, so replaced icons show up without a cache bump. Bump `CACHE` when changing
   caching logic.
 
 ## Code map
 
 `src/google.ts` auth + `gfetch` · `src/sheets.ts` Sheets API helpers · `src/inventory.ts` create/list/add/update/delete,
 share, settings, `APP_NAME`, `CATEGORIES` · `src/photos.ts` compress, save/load photos (batched), cache ·
-`src/picker.ts` Picker + `openSharedInventory` · `src/config.ts` env vars, invite link · `src/App.tsx` main screen ·
+`src/picker.ts` Picker + `openSharedInventory` · `src/i18n.tsx` translations (`useT()` in components, `tr()`
+elsewhere; default language **Croatian**; language saved in localStorage `spajza.lang`. **The language switch is
+hidden for now** (`LANG_SWITCH_ENABLED = false`, user decision 2026-12-12: Croatian only, English kept for later).
+Flip that flag to bring the switch back; keep both dictionaries up to date meanwhile) · `src/config.ts` env vars, invite link · `src/App.tsx` main screen ·
 `src/components/` ItemForm, ItemCard, SettingsPanel, Screens (Login/Setup/Join/MissingConfig), Modal ·
 `design/icon.svg` (app icon source: cardboard box labelled "Špajza", an explicit user choice; the Š appears only on
 the icon. It is rendered with headless Chrome to `public/icon-192/512.png`, `icon-maskable-512.png` (full-bleed,

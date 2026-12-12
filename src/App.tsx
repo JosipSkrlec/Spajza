@@ -24,7 +24,8 @@ import {
   type Item,
   type Settings,
 } from './inventory';
-import { daysUntil, expiryStatus, plural, todayISO, type ExpiryStatus } from './dates';
+import { daysUntil, expiryStatus, todayISO, type ExpiryStatus } from './dates';
+import { tr, useT } from './i18n';
 import { deletePhoto, savePhoto, setPhotoSource } from './photos';
 import { openSharedInventory } from './picker';
 import { ItemCard, wholeQuantity } from './components/ItemCard';
@@ -71,6 +72,7 @@ export default function App() {
 }
 
 function Main() {
+  const t = useT();
   const [signedIn, setSignedIn] = useState(isSignedIn);
   const [user, setUser] = useState(currentUser);
   const [authReady, setAuthReady] = useState(false);
@@ -144,7 +146,7 @@ function Main() {
     }
     if (e instanceof AccessError) {
       setAccessLost(true);
-      setError('You do not have access to this pantry (the owner may have removed your access).');
+      setError(tr().accessLost);
       return;
     }
     setError(e instanceof Error ? e.message : String(e));
@@ -198,7 +200,7 @@ function Main() {
   /* ---------- Actions ---------- */
 
   async function handleSave(draft: Draft, photo: Blob | null, removePhoto: boolean) {
-    if (!sheetId || !snap) throw new Error('The pantry has not loaded yet.');
+    if (!sheetId || !snap) throw new Error(t.notLoaded);
     const existing = editing && editing !== 'new' ? editing : null;
     const oldPhotoId = existing?.photoId ?? '';
     let photoId = oldPhotoId;
@@ -238,7 +240,7 @@ function Main() {
   function handleConsume(item: Item) {
     const n = wholeQuantity(item.quantity);
     const decrement = n !== null && n > 1;
-    if (!decrement && !confirm(`Used up "${item.name}"? It will be removed from the list.`)) return;
+    if (!decrement && !confirm(t.confirmUsedUp(item.name))) return;
     requireAuth(async () => {
       setBusyId(item.id);
       try {
@@ -363,7 +365,7 @@ function Main() {
 
   const soon = counts.warnings - counts.expired;
   const lastSync = snap
-    ? new Date(snap.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    ? new Date(snap.at).toLocaleString(t.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
     : '';
 
   return (
@@ -375,14 +377,14 @@ function Main() {
         <div className="topbar-actions">
           <button
             className="icon-btn"
-            title="Refresh"
-            aria-label="Refresh"
+            title={t.refresh}
+            aria-label={t.refresh}
             disabled={syncing}
             onClick={() => requireAuth(() => void refresh())}
           >
             <span className={syncing ? 'spin' : ''}>↻</span>
           </button>
-          <button className="icon-btn" title="Settings" aria-label="Settings" onClick={() => setShowSettings(true)}>
+          <button className="icon-btn" title={t.settings} aria-label={t.settings} onClick={() => setShowSettings(true)}>
             ⚙️
           </button>
         </div>
@@ -390,9 +392,9 @@ function Main() {
 
       {!signedIn && (
         <div className="banner warn">
-          <span>Showing saved data{lastSync && ` (${lastSync})`}.</span>
+          <span>{t.showingSaved(lastSync)}</span>
           <button className="btn small" onClick={() => void doSignIn().catch(() => {})} disabled={!authReady}>
-            Sign in
+            {t.signIn}
           </button>
         </div>
       )}
@@ -401,10 +403,10 @@ function Main() {
           <span>{error}</span>
           {accessLost && (
             <button className="btn small" onClick={regainAccess}>
-              Select again
+              {t.selectAgain}
             </button>
           )}
-          <button className="icon-btn" onClick={() => setError(null)} aria-label="Close">
+          <button className="icon-btn" onClick={() => setError(null)} aria-label={t.close}>
             ✕
           </button>
         </div>
@@ -416,11 +418,11 @@ function Main() {
           onClick={() => setFilter(counts.warnings ? 'warnings' : 'all')}
         >
           {counts.warnings === 0 ? (
-            <>✅ Nothing expires in the next {plural(warnDays, 'day')}</>
+            <>✅ {t.nothingExpires(warnDays)}</>
           ) : (
             <>
-              {counts.expired > 0 && <span>⛔ Expired: <b>{counts.expired}</b></span>}
-              {soon > 0 && <span>⚠️ Expiring soon: <b>{soon}</b></span>}
+              {counts.expired > 0 && <span>⛔ {t.expiredCount} <b>{counts.expired}</b></span>}
+              {soon > 0 && <span>⚠️ {t.soonCount} <b>{soon}</b></span>}
             </>
           )}
         </button>
@@ -430,19 +432,19 @@ function Main() {
         <input
           className="search"
           type="search"
-          placeholder="🔍 Search…"
+          placeholder={t.search}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         <div className="chips scroll">
           <button className={`chip ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>
-            All {counts.all}
+            {t.all} {counts.all}
           </button>
           <button
             className={`chip warn ${filter === 'warnings' ? 'active' : ''}`}
             onClick={() => setFilter('warnings')}
           >
-            ⚠️ Expiring {counts.warnings}
+            ⚠️ {t.expiring} {counts.warnings}
           </button>
           {CATEGORIES.map((c) => (
             <button
@@ -450,7 +452,7 @@ function Main() {
               className={`chip ${filter === c.key ? 'active' : ''}`}
               onClick={() => setFilter(c.key)}
             >
-              {c.icon} {c.label} {counts[c.key] ?? 0}
+              {c.icon} {t.categories[c.key]} {counts[c.key] ?? 0}
             </button>
           ))}
         </div>
@@ -472,14 +474,14 @@ function Main() {
           <div className="empty">
             {rows.length === 0
               ? syncing
-                ? 'Loading…'
-                : 'No groceries yet. Add the first one with the + button.'
-              : 'Nothing matches this filter.'}
+                ? t.loading
+                : t.emptyList
+              : t.noMatch}
           </div>
         )}
       </main>
 
-      <button className="fab" aria-label="Add item" onClick={() => requireAuth(() => setEditing('new'))}>
+      <button className="fab" aria-label={t.addItem} onClick={() => requireAuth(() => setEditing('new'))}>
         +
       </button>
 

@@ -4,6 +4,7 @@ import { addDays, addMonths, expiryLabel, formatDate } from '../dates';
 import { compressImage, usePhotoUrl } from '../photos';
 import { Modal } from './Modal';
 import { wholeQuantity } from './ItemCard';
+import { useT } from '../i18n';
 
 export interface Draft {
   name: string;
@@ -23,17 +24,19 @@ interface Props {
   onClose: () => void;
 }
 
-const QUICK_DATES: [string, () => string][] = [
-  ['+3 days', () => addDays(3)],
-  ['+1 wk', () => addDays(7)],
-  ['+2 wks', () => addDays(14)],
-  ['+1 mo', () => addMonths(1)],
-  ['+3 mo', () => addMonths(3)],
-  ['+6 mo', () => addMonths(6)],
-  ['+1 yr', () => addMonths(12)],
+/** Quick expiry buttons; their labels are `quickDates` in i18n.tsx, in the same order. */
+const QUICK_DATES: (() => string)[] = [
+  () => addDays(3),
+  () => addDays(7),
+  () => addDays(14),
+  () => addMonths(1),
+  () => addMonths(3),
+  () => addMonths(6),
+  () => addMonths(12),
 ];
 
 export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDelete, onClose }: Props) {
+  const t = useT();
   const [name, setName] = useState(item?.name ?? '');
   const [category, setCategory] = useState<Category>(item?.category ?? 'fridge');
   const [quantity, setQuantity] = useState(item?.quantity ?? '1');
@@ -70,7 +73,7 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
       setPreview(url);
       setRemovePhoto(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load the photo.');
+      setError(err instanceof Error ? err.message : t.photoLoadFailed);
     } finally {
       setProcessing(false);
     }
@@ -93,7 +96,7 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
-      setError('Enter a product name.');
+      setError(t.enterName);
       return;
     }
     setBusy('save');
@@ -108,7 +111,7 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
 
   async function remove() {
     if (!item) return;
-    if (!confirm(`Remove "${item.name}" from the list?`)) return;
+    if (!confirm(t.confirmRemove(item.name))) return;
     setBusy('delete');
     setError(null);
     try {
@@ -122,43 +125,43 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
   const locked = busy !== null;
 
   return (
-    <Modal title={item ? 'Edit item' : 'New item'} onClose={onClose} locked={locked}>
+    <Modal title={item ? t.editItem : t.newItem} onClose={onClose} locked={locked}>
       <form onSubmit={submit} className="form">
         <div className="photo-box">
           {shownPhoto ? (
             <img src={shownPhoto} alt="" />
           ) : (
-            <div className="photo-empty">{processing ? 'Processing photo…' : hasPhoto ? 'Loading photo…' : 'No photo'}</div>
+            <div className="photo-empty">{processing ? t.processingPhoto : hasPhoto ? t.loadingPhoto : t.noPhoto}</div>
           )}
           <div className="photo-actions">
             <label className="btn">
-              📷 Take photo
+              {t.takePhoto}
               <input type="file" accept="image/*" capture="environment" onChange={onFile} hidden />
             </label>
             <label className="btn">
-              🖼️ Gallery
+              {t.gallery}
               <input type="file" accept="image/*" onChange={onFile} hidden />
             </label>
             {hasPhoto && (
               <button type="button" className="btn ghost" onClick={clearPhoto}>
-                Remove
+                {t.removePhoto}
               </button>
             )}
           </div>
         </div>
 
         <label className="field">
-          <span>Name *</span>
+          <span>{t.nameLabel}</span>
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Yogurt, Chicken, Rice"
+            placeholder={t.namePlaceholder}
             enterKeyHint="next"
           />
         </label>
 
         <div className="field">
-          <span>Where is it</span>
+          <span>{t.whereLabel}</span>
           <div className="segmented">
             {CATEGORIES.map((c) => (
               <button
@@ -167,7 +170,7 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
                 className={category === c.key ? 'active' : ''}
                 onClick={() => setCategory(c.key)}
               >
-                {c.icon} {c.label}
+                {c.icon} {t.categories[c.key]}
               </button>
             ))}
           </div>
@@ -175,28 +178,28 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
 
         <div className="field">
           <span>
-            Expiry date {expiry && <em className="muted">({expiryLabel(expiry).toLowerCase()})</em>}
+            {t.expiryLabel} {expiry && <em className="muted">({expiryLabel(expiry).toLowerCase()})</em>}
           </span>
           <input type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
           <div className="chips">
-            {QUICK_DATES.map(([label, fn]) => (
-              <button key={label} type="button" className="chip" onClick={() => setExpiry(fn())}>
-                {label}
+            {QUICK_DATES.map((fn, i) => (
+              <button key={i} type="button" className="chip" onClick={() => setExpiry(fn())}>
+                {t.quickDates[i]}
               </button>
             ))}
             <button type="button" className={`chip ${expiry ? '' : 'active'}`} onClick={() => setExpiry('')}>
-              No expiry
+              {t.noExpiry}
             </button>
           </div>
         </div>
 
         <div className="field">
-          <span>Quantity</span>
+          <span>{t.quantityLabel}</span>
           <div className="qty">
             <button type="button" className="btn" onClick={() => stepQuantity(-1)}>
               −
             </button>
-            <input value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="e.g. 2, 500 g, 1 l" />
+            <input value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder={t.quantityPlaceholder} />
             <button type="button" className="btn" onClick={() => stepQuantity(1)}>
               +
             </button>
@@ -204,22 +207,19 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
         </div>
 
         <label className="field">
-          <span>Note</span>
-          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. opened, for Friday's lunch" />
+          <span>{t.noteLabel}</span>
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.notePlaceholder} />
         </label>
 
         {item?.addedBy && (
-          <p className="muted small">
-            Added by {item.addedBy}
-            {item.addedAt && ` on ${formatDate(item.addedAt)}`}
-          </p>
+          <p className="muted small">{t.addedBy(item.addedBy, item.addedAt ? formatDate(item.addedAt) : '')}</p>
         )}
 
         {!signedIn && (
           <div className="banner warn">
-            Your session has expired.
+            {t.sessionExpired}
             <button type="button" className="btn small" onClick={onSignIn}>
-              Sign in
+              {t.signIn}
             </button>
           </div>
         )}
@@ -228,11 +228,11 @@ export function ItemForm({ item, signedIn, photoRetryKey, onSignIn, onSave, onDe
         <div className="form-actions">
           {item && (
             <button type="button" className="btn danger" onClick={remove} disabled={locked || !signedIn}>
-              {busy === 'delete' ? 'Removing…' : '🗑 Used up'}
+              {busy === 'delete' ? t.removing : t.usedUp}
             </button>
           )}
           <button type="submit" className="btn primary" disabled={locked || processing || !signedIn}>
-            {busy === 'save' ? (photo ? 'Uploading photo…' : 'Saving…') : 'Save'}
+            {busy === 'save' ? (photo ? t.uploadingPhoto : t.saving) : t.save}
           </button>
         </div>
       </form>

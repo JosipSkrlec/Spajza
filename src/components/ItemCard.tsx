@@ -1,6 +1,7 @@
 import { categoryInfo, type Item } from '../inventory';
 import { expiryLabel, formatDate, type ExpiryStatus } from '../dates';
 import { usePhotoUrl } from '../photos';
+import { useT } from '../i18n';
 
 interface Props {
   item: Item;
@@ -17,6 +18,7 @@ export function wholeQuantity(q: string): number | null {
 }
 
 export function ItemCard({ item, status, photoRetryKey, busy, onOpen, onConsume }: Props) {
+  const t = useT();
   const url = usePhotoUrl(item.photoId, photoRetryKey);
   const cat = categoryInfo(item.category);
   const n = wholeQuantity(item.quantity);
@@ -29,7 +31,7 @@ export function ItemCard({ item, status, photoRetryKey, busy, onOpen, onConsume 
         <div className="card-body">
           <div className="card-title">{item.name}</div>
           <div className="card-meta">
-            {cat.label}
+            {t.categories[cat.key]}
             {item.quantity && <> · {item.quantity}</>}
           </div>
           <div className={`expiry expiry-${status}`}>
@@ -43,7 +45,7 @@ export function ItemCard({ item, status, photoRetryKey, busy, onOpen, onConsume 
         className="consume"
         onClick={onConsume}
         disabled={busy}
-        title={decrement ? 'Used one' : 'Used up (remove from list)'}
+        title={decrement ? t.usedOne : t.usedUpRemove}
       >
         {busy ? '…' : decrement ? '−1' : '✓'}
       </button>

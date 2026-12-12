@@ -1,5 +1,6 @@
 import { gjson } from './google';
 import { normalizeDate } from './dates';
+import { tr } from './i18n';
 import { SHEETS_API, appendValues, batchUpdate, deleteRow, findRow, getValues, setValues } from './sheets';
 import { PHOTOS_SHEET, deletePhoto } from './photos';
 
@@ -16,11 +17,12 @@ export const APP_NAME = 'Spajza';
 
 export type Category = 'fridge' | 'freezer' | 'pantry' | 'other';
 
-export const CATEGORIES: { key: Category; label: string; icon: string }[] = [
-  { key: 'fridge', label: 'Fridge', icon: '🧊' },
-  { key: 'freezer', label: 'Freezer', icon: '❄️' },
-  { key: 'pantry', label: 'Pantry', icon: '🥫' },
-  { key: 'other', label: 'Other', icon: '📦' },
+/** Category labels are translated: see `categories` in i18n.tsx. */
+export const CATEGORIES: { key: Category; icon: string }[] = [
+  { key: 'fridge', icon: '🧊' },
+  { key: 'freezer', icon: '❄️' },
+  { key: 'pantry', icon: '🥫' },
+  { key: 'other', icon: '📦' },
 ];
 
 export function categoryInfo(key: string) {
@@ -169,7 +171,7 @@ export async function listItems(spreadsheetId: string): Promise<Item[]> {
 
 async function requireRow(spreadsheetId: string, id: string): Promise<number> {
   const row = await findRow(spreadsheetId, ITEMS, id);
-  if (!row || row < 2) throw new Error('This item no longer exists (someone may have removed it). Refresh the list.');
+  if (!row || row < 2) throw new Error(tr().errItemGone);
   return row;
 }
 

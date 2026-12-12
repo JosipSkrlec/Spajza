@@ -605,6 +605,20 @@ section.form-actions {
 .logo-img {
   width: 88px;
   height: 88px;
+  align-self: center;
+}
+.lang-switch {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.form .lang-switch {
+  justify-content: flex-start;
+}
+.logo-img.big {
+  width: 144px;
+  height: 144px;
+  margin-bottom: 4px;
 }
 .topbar-logo {
   width: 1.6em;

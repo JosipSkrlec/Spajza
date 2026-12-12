@@ -1,6 +1,7 @@
 import { API_KEY, APP_ID } from './config';
 import { AccessError, accessToken, AuthError } from './google';
 import { APP_NAME, loadSettings } from './inventory';
+import { getLang, tr } from './i18n';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -15,7 +16,7 @@ function loadPicker(): Promise<void> {
     loading = new Promise<void>((resolve, reject) => {
       const fail = () => {
         loading = null;
-        reject(new Error("Google's file picker failed to load. Check your internet connection."));
+        reject(new Error(tr().errPickerLoad));
       };
       const init = () => (window as any).gapi.load('picker', { callback: () => resolve(), onerror: fail });
       if ((window as any).gapi?.load) return init();
@@ -35,7 +36,7 @@ export async function pickSpreadsheet(fileId?: string): Promise<string | null> {
   if (!API_KEY) throw new Error('VITE_GOOGLE_API_KEY is missing (API key for Google Picker, see README).');
   await loadPicker();
   const token = accessToken();
-  if (!token) throw new AuthError('Your session has expired. Please sign in again.');
+  if (!token) throw new AuthError(tr().errSessionExpired);
   const g = (window as any).google;
 
   return new Promise((resolve) => {
@@ -48,8 +49,8 @@ export async function pickSpreadsheet(fileId?: string): Promise<string | null> {
       .setOAuthToken(token)
       .setDeveloperKey(API_KEY)
       .setAppId(APP_ID)
-      .setLocale('en')
-      .setTitle(`Select "${APP_NAME}" and click Select`)
+      .setLocale(getLang())
+      .setTitle(tr().pickerTitle(APP_NAME))
       .setCallback((data: any) => {
         if (data.action === g.picker.Action.PICKED) resolve(data.docs?.[0]?.id ?? null);
         else if (data.action === g.picker.Action.CANCEL) resolve(null);
@@ -74,17 +75,13 @@ export async function openSharedInventory(spreadsheetId?: string, email?: string
   }
   const picked = await pickSpreadsheet(spreadsheetId);
   if (!picked) {
-    throw new Error(
-      `No pantry selected. If you did not see it in the dialog, the owner has not shared it with your account` +
-        (email ? ` (${email})` : '') +
-        ' yet. Ask them to invite you in the app: ⚙️ → Invite.',
-    );
+    throw new Error(tr().errNothingPicked(email ?? ''));
   }
   try {
     await loadSettings(picked);
   } catch (e) {
     if (e instanceof AccessError) {
-      throw new Error(`The selected spreadsheet is not a ${APP_NAME} pantry, or you do not have edit access.`);
+      throw new Error(tr().errNotAPantry(APP_NAME));
     }
     throw e;
   }

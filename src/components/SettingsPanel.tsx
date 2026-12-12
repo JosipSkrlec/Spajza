@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { inviteLink } from '../config';
 import { APP_NAME, saveSetting, shareWith, type Settings } from '../inventory';
-import { plural } from '../dates';
+import { LANG_SWITCH_ENABLED, useT } from '../i18n';
 import { Modal } from './Modal';
+import { LangSwitch } from './Screens';
 
 interface Props {
   spreadsheetId: string;
@@ -19,6 +20,7 @@ interface Props {
 type Msg = { kind: 'ok' | 'error'; text: string };
 
 export function SettingsPanel(p: Props) {
+  const t = useT();
   const [warnDays, setWarnDays] = useState(String(p.settings?.warnDays ?? 3));
   const [shareEmail, setShareEmail] = useState('');
   const [invited, setInvited] = useState<string | null>(null);
@@ -41,20 +43,20 @@ export function SettingsPanel(p: Props) {
   const saveWarn = () =>
     run('warn', async () => {
       const n = parseInt(warnDays, 10);
-      if (!Number.isFinite(n) || n < 0 || n > 60) throw new Error('Enter a number of days between 0 and 60.');
+      if (!Number.isFinite(n) || n < 0 || n > 60) throw new Error(t.warnRange);
       await saveSetting(p.spreadsheetId, 'warnDays', String(n));
       if (p.settings) p.onSettingsChanged({ ...p.settings, warnDays: n });
-      return `Saved: you will be warned ${plural(n, 'day')} before expiry.`;
+      return t.warnSaved(n);
     });
 
   const invite = () =>
     run('share', async () => {
       const email = shareEmail.trim();
-      if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Enter a valid email address (their Google account).');
+      if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error(t.invalidEmail);
       await shareWith(p.settings, p.spreadsheetId, email);
       setInvited(email);
       setShareEmail('');
-      return `${email} now has access. Now send them the link below.`;
+      return t.shared(email);
     });
 
   async function sendLink() {
@@ -63,7 +65,7 @@ export function SettingsPanel(p: Props) {
       try {
         await nav.share({
           title: APP_NAME,
-          text: `Join our ${APP_NAME} pantry! Open the link and sign in with your Google account:`,
+          text: t.shareText(APP_NAME),
           url: link,
         });
         return;
@@ -73,30 +75,30 @@ export function SettingsPanel(p: Props) {
     }
     try {
       await navigator.clipboard.writeText(link);
-      setMsg({ kind: 'ok', text: 'Link copied. Paste it into a message.' });
+      setMsg({ kind: 'ok', text: t.linkCopied });
     } catch {
-      setMsg({ kind: 'error', text: 'Copy failed. Select the link and copy it manually.' });
+      setMsg({ kind: 'error', text: t.copyFailed });
     }
   }
 
   return (
-    <Modal title="Settings" onClose={p.onClose} locked={busy !== null}>
+    <Modal title={t.settings} onClose={p.onClose} locked={busy !== null}>
       <div className="form">
-        {p.email && <p className="muted small">Signed in as {p.email}</p>}
+        {p.email && <p className="muted small">{t.signedInAs(p.email)}</p>}
         {!p.signedIn && (
           <div className="banner warn">
-            Sign in to make changes.
+            {t.signInToChange}
             <button className="btn small" onClick={p.onSignIn}>
-              Sign in
+              {t.signIn}
             </button>
           </div>
         )}
         {msg && <div className={`banner ${msg.kind === 'ok' ? 'ok' : 'error'}`}>{msg.text}</div>}
 
         <section>
-          <h3>🤝 Invite someone to your pantry</h3>
+          <h3>{t.inviteTitle}</h3>
           <label className="field">
-            <span>1. Their Gmail address</span>
+            <span>{t.inviteStep1}</span>
             <div className="row">
               <input
                 type="email"
@@ -106,29 +108,26 @@ export function SettingsPanel(p: Props) {
                 autoComplete="email"
               />
               <button className="btn primary" onClick={invite} disabled={!p.signedIn || busy !== null}>
-                {busy === 'share' ? '…' : 'Invite'}
+                {busy === 'share' ? '…' : t.invite}
               </button>
             </div>
           </label>
           <div className="field">
-            <span>2. Send them the link{invited ? ` (${invited})` : ''} – they open it on their phone and sign in</span>
+            <span>{t.inviteStep2(invited ?? '')}</span>
             <div className="row">
               <input readOnly value={link} onFocus={(e) => e.target.select()} />
               <button className={`btn ${invited ? 'primary' : ''}`} onClick={sendLink}>
-                Send
+                {t.send}
               </button>
             </div>
           </div>
-          <p className="muted small">
-            You will both see and add to the same list. Everything is saved in the spreadsheet on the Drive of whoever
-            created the pantry.
-          </p>
+          <p className="muted small">{t.shareNote}</p>
         </section>
 
         <section>
-          <h3>⚠️ Expiry warning</h3>
+          <h3>{t.warnTitle}</h3>
           <label className="field">
-            <span>How many days before expiry to warn</span>
+            <span>{t.warnLabel}</span>
             <div className="row">
               <input
                 type="number"
@@ -139,21 +138,28 @@ export function SettingsPanel(p: Props) {
                 onChange={(e) => setWarnDays(e.target.value)}
               />
               <button className="btn" onClick={saveWarn} disabled={!p.signedIn || busy !== null}>
-                {busy === 'warn' ? '…' : 'Save'}
+                {busy === 'warn' ? '…' : t.save}
               </button>
             </div>
           </label>
         </section>
 
+        {LANG_SWITCH_ENABLED && (
+          <section>
+            <h3>{t.languageTitle}</h3>
+            <LangSwitch />
+          </section>
+        )}
+
         <section>
-          <h3>📁 Data</h3>
+          <h3>{t.dataTitle}</h3>
           <div className="link-list">
             <a href={`https://docs.google.com/spreadsheets/d/${p.spreadsheetId}`} target="_blank" rel="noreferrer">
-              📊 Open the spreadsheet in Google Sheets
+              {t.openSheet}
             </a>
             {p.settings?.rootFolderId && (
               <a href={`https://drive.google.com/drive/folders/${p.settings.rootFolderId}`} target="_blank" rel="noreferrer">
-                📁 Open the folder on Google Drive
+                {t.openFolder}
               </a>
             )}
           </div>
@@ -163,13 +169,13 @@ export function SettingsPanel(p: Props) {
           <button
             className="btn ghost"
             onClick={() => {
-              if (confirm('Disconnect this device from the pantry? Your data stays on Google Drive.')) p.onDisconnect();
+              if (confirm(t.confirmDisconnect)) p.onDisconnect();
             }}
           >
-            Disconnect pantry
+            {t.disconnect}
           </button>
           <button className="btn danger" onClick={p.onSignOut}>
-            Sign out
+            {t.signOut}
           </button>
         </section>
       </div>
