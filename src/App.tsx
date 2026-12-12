@@ -34,6 +34,8 @@ import { openSharedInventory } from './picker';
 import { ItemCard, wholeQuantity } from './components/ItemCard';
 import { ItemForm, type Draft } from './components/ItemForm';
 import { SettingsPanel } from './components/SettingsPanel';
+import { CategoryManager } from './components/CategoryManager';
+import { ScrollRow } from './components/ScrollRow';
 import { JoinScreen, LOGO_URL, LoginScreen, MissingConfig, SetupScreen } from './components/Screens';
 
 interface Snapshot {
@@ -93,6 +95,7 @@ function Main() {
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<Item | 'new' | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showCategories, setShowCategories] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [invite, setInvite] = useState(() => {
     const inv = getPendingInvite();
@@ -264,6 +267,19 @@ function Main() {
         setBusyId(null);
       }
     });
+  }
+
+  function updateSettings(settings: Settings) {
+    setSnap((prev) => {
+      if (!prev || !sheetId) return prev;
+      const next = { ...prev, settings };
+      saveSnapshot(sheetId, next);
+      return next;
+    });
+    // The category being filtered on was deleted: show everything.
+    setFilter((f) =>
+      f === 'all' || f === 'warnings' || allCategories(settings.categories).some((c) => c.key === f) ? f : 'all',
+    );
   }
 
   function connect(id: string) {
@@ -445,7 +461,7 @@ function Main() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <div className="chips scroll">
+        <ScrollRow label={t.scrollCategories}>
           <button className={`chip ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>
             {t.all} {counts.all}
           </button>
@@ -464,7 +480,15 @@ function Main() {
               {c.icon} {categoryLabel(c)} {counts[c.key] ?? 0}
             </button>
           ))}
-        </div>
+          <button
+            className="chip add"
+            title={t.manageCategories}
+            aria-label={t.manageCategories}
+            onClick={() => setShowCategories(true)}
+          >
+            ＋
+          </button>
+        </ScrollRow>
       </div>
 
       <main className="list">
@@ -515,17 +539,23 @@ function Main() {
           email={user?.email}
           signedIn={signedIn}
           onSignIn={() => void doSignIn().catch(() => {})}
-          onSettingsChanged={(settings) =>
-            setSnap((prev) => {
-              if (!prev) return prev;
-              const next = { ...prev, settings };
-              saveSnapshot(sheetId, next);
-              return next;
-            })
-          }
+          onSettingsChanged={updateSettings}
           onDisconnect={disconnect}
           onSignOut={handleSignOut}
           onClose={() => setShowSettings(false)}
+        />
+      )}
+
+      {showCategories && (
+        <CategoryManager
+          spreadsheetId={sheetId}
+          categories={customCategories}
+          signedIn={signedIn}
+          onSignIn={() => void doSignIn().catch(() => {})}
+          onChanged={(categories) => {
+            if (snap) updateSettings({ ...snap.settings, categories });
+          }}
+          onClose={() => setShowCategories(false)}
         />
       )}
     </div>

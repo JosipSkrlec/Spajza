@@ -1,5 +1,5 @@
 /**
- * Daily email reminder for Spajza.
+ * Daily email reminder for Špajza.
  *
  * Setup (once):
  *  1. Open the "Spajza" spreadsheet in Google Sheets.
@@ -62,9 +62,9 @@ function sendReminder() {
   let html = '';
   if (soon.length) html += '<h3 style="color:#c05621">⚠️ Expiring soon</h3><ul>' + soon.map(line).join('') + '</ul>';
   if (expired.length) html += '<h3 style="color:#c53030">⛔ Expired</h3><ul>' + expired.map(line).join('') + '</ul>';
-  if (APP_LINK) html += '<p><a href="' + APP_LINK + '">Open Spajza</a></p>';
+  if (APP_LINK) html += '<p><a href="' + APP_LINK + '">Open Špajza</a></p>';
 
-  const subject = 'Spajza: ' + (soon.length ? soon.length + ' expiring soon' : '') +
+  const subject = 'Špajza: ' + (soon.length ? soon.length + ' expiring soon' : '') +
     (soon.length && expired.length ? ', ' : '') + (expired.length ? expired.length + ' expired' : '');
 
   MailApp.sendEmail({ to: RECIPIENTS, subject: subject, htmlBody: html });

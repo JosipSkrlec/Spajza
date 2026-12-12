@@ -5,8 +5,11 @@ import { fold } from './emoji';
 /**
  * Barcode scanning + product lookup.
  *
- * Scanning uses the browser's built-in BarcodeDetector (Chrome on Android). Browsers without it (iPhone, most
- * desktops) simply do not show the scan button; a scanning library could be added later for them.
+ * Scanning works on every device:
+ *  - Chrome on Android has a built-in BarcodeDetector, which is used when it supports product barcodes.
+ *  - Everywhere else (iPhone, desktops) the `barcode-detector` library provides the same API using ZXing compiled to
+ *    WebAssembly. It is loaded only when the user starts scanning, and the .wasm file is served from this site
+ *    (not from a CDN), so scanning does not depend on a third-party server.
  *
  * Lookup uses Open Food Facts (https://world.openfoodfacts.org), a free, open product database with no API key.
  * Only the barcode number is sent; nothing about the user. Barcodes never contain the expiry date.
@@ -14,13 +17,68 @@ import { fold } from './emoji';
 
 export const BARCODE_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
 
-export function barcodeSupported(): boolean {
-  return typeof window !== 'undefined' && 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia;
+export interface Detector {
+  detect: (source: ImageBitmapSource) => Promise<{ rawValue: string }[]>;
 }
 
-export function createDetector(): { detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]> } {
-  const Detector = (window as any).BarcodeDetector;
-  return new Detector({ formats: BARCODE_FORMATS });
+/** Live scanning needs a camera API (HTTPS + a browser that supports it). Without it, a photo can still be scanned. */
+export function cameraAvailable(): boolean {
+  return !!navigator.mediaDevices?.getUserMedia;
+}
+
+let detectorPromise: Promise<Detector> | null = null;
+
+/** The built-in detector if it reads product barcodes, otherwise the WebAssembly one (loaded on first use). */
+export function getDetector(): Promise<Detector> {
+  if (!detectorPromise) {
+    detectorPromise = createDetector().catch((e) => {
+      detectorPromise = null;
+      throw e;
+    });
+  }
+  return detectorPromise;
+}
+
+async function createDetector(): Promise<Detector> {
+  const Native = (window as any).BarcodeDetector;
+  if (Native?.getSupportedFormats) {
+    try {
+      const supported: string[] = await Native.getSupportedFormats();
+      const formats = BARCODE_FORMATS.filter((f) => supported.includes(f));
+      if (formats.length) return new Native({ formats });
+    } catch {
+      /* fall back to the library */
+    }
+  }
+  const [{ BarcodeDetector, prepareZXingModule }, { default: wasmUrl }] = await Promise.all([
+    import('barcode-detector/ponyfill'),
+    import('zxing-wasm/reader/zxing_reader.wasm?url'),
+  ]);
+  prepareZXingModule({
+    overrides: {
+      locateFile: (path: string, prefix: string) => (path.endsWith('.wasm') ? wasmUrl : prefix + path),
+    },
+  });
+  return new BarcodeDetector({ formats: BARCODE_FORMATS as any });
+}
+
+/** Reads a barcode from a photo (fallback when the live camera is not available). */
+export async function detectInImage(file: Blob): Promise<string | null> {
+  const detector = await getDetector();
+  const bitmap = await createImageBitmap(file);
+  try {
+    const codes = await detector.detect(bitmap);
+    return codes[0]?.rawValue || null;
+  } finally {
+    bitmap.close();
+  }
+}
+
+/** fetch() that gives up after `ms`, so a slow server cannot leave the form waiting forever. */
+function fetchWithTimeout(url: string, ms: number): Promise<Response> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  return fetch(url, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
 }
 
 export interface Product {
@@ -32,8 +90,9 @@ export interface Product {
 /** Looks a barcode up in Open Food Facts. Returns null if the product is not in the database. */
 export async function lookupProduct(code: string): Promise<Product | null> {
   const fields = 'product_name,product_name_hr,product_name_en,generic_name,brands,quantity,image_front_url';
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${fields}`,
+    15_000,
   );
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -52,11 +111,11 @@ export async function lookupProduct(code: string): Promise<Product | null> {
   return { name, quantity, imageUrl: str(p.image_front_url) };
 }
 
-/** Downloads the product photo; null if it fails (e.g. the image server refuses cross-origin requests). */
+/** Downloads the product photo; null if it fails or takes longer than 20 s. */
 export async function fetchProductImage(url: string): Promise<Blob | null> {
   if (!url) return null;
   try {
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(url, 20_000);
     if (!res.ok) return null;
     const blob = await res.blob();
     return blob.type.startsWith('image/') ? blob : null;

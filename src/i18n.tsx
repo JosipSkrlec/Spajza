@@ -160,15 +160,24 @@ const en = {
   // Barcode
   scanBarcode: '🔎 Scan barcode',
   scanHint: 'Point the camera at the barcode.',
-  cameraError: 'Could not open the camera. Allow camera access for this site.',
+  cameraError: 'The camera could not be opened (no camera, or access was not allowed). Take a photo of the barcode instead.',
+  startingCamera: 'Starting the camera…',
+  scanFromPhoto: '📷 Take a photo of the barcode',
+  readingBarcode: 'Reading the barcode…',
+  barcodeNotInPhoto: 'No barcode found in the photo. Try again, closer and in focus.',
+  loadingProductPhoto: 'Loading the product photo…',
   lookingUp: 'Looking up the product…',
   productFound: (name: string) => `Found: ${name}. Check the details and add the expiry date.`,
   productNotFound: (code: string) => `Product ${code} is not in the Open Food Facts database. Enter the name yourself.`,
   lookupFailed: 'Product lookup failed. Check your internet connection.',
 
   // Custom categories
-  categoriesTitle: '🗂️ Categories',
+  categoriesTitle: 'Categories',
   categoriesNote: 'The default categories are always there. Categories you add are shared with everyone in this pantry.',
+  manageCategories: 'Add or delete categories',
+  scrollCategories: 'Scroll categories',
+  newCategoryLabel: 'New category',
+  yourCategories: 'Your categories',
   newCategoryPlaceholder: 'e.g. Cellar',
   addCategory: 'Add',
   chooseIcon: 'Choose an icon',
@@ -338,14 +347,23 @@ const hr: Dict = {
 
   scanBarcode: '🔎 Skeniraj barkod',
   scanHint: 'Usmjeri kameru prema barkodu.',
-  cameraError: 'Kamera se nije mogla otvoriti. Dopusti pristup kameri za ovu stranicu.',
+  cameraError: 'Kamera se nije mogla otvoriti (nema kamere ili pristup nije dopušten). Umjesto toga fotografiraj barkod.',
+  startingCamera: 'Pokrećem kameru…',
+  scanFromPhoto: '📷 Fotografiraj barkod',
+  readingBarcode: 'Čitam barkod…',
+  barcodeNotInPhoto: 'Na fotografiji nije pronađen barkod. Pokušaj ponovno, bliže i oštrije.',
+  loadingProductPhoto: 'Učitavam fotografiju proizvoda…',
   lookingUp: 'Tražim proizvod…',
   productFound: (name: string) => `Pronađeno: ${name}. Provjeri podatke i dodaj rok trajanja.`,
   productNotFound: (code: string) => `Proizvod ${code} nije u bazi Open Food Facts. Upiši naziv ručno.`,
   lookupFailed: 'Traženje proizvoda nije uspjelo. Provjeri internetsku vezu.',
 
-  categoriesTitle: '🗂️ Kategorije',
+  categoriesTitle: 'Kategorije',
   categoriesNote: 'Zadane kategorije uvijek postoje. Kategorije koje dodaš vide svi u ovoj špajzi.',
+  manageCategories: 'Dodaj ili obriši kategorije',
+  scrollCategories: 'Pomicanje kategorija',
+  newCategoryLabel: 'Nova kategorija',
+  yourCategories: 'Tvoje kategorije',
   newCategoryPlaceholder: 'npr. Podrum',
   addCategory: 'Dodaj',
   chooseIcon: 'Odaberi ikonu',
@@ -377,7 +395,7 @@ const hr: Dict = {
     'Nije odabrana nijedna špajza. Ako je nisi vidio/la u prozoru, vlasnik je još nije podijelio s tvojim računom' +
     (email ? ` (${email})` : '') +
     '. Zamoli vlasnika da te pozove u aplikaciji: ⚙️ → Pozovi.',
-  errNotAPantry: (app: string) => `Odabrana tablica nije ${app} špajza ili nemaš pravo uređivanja.`,
+  errNotAPantry: (app: string) => `Odabrana tablica nije špajza iz aplikacije ${app} ili nemaš pravo uređivanja.`,
 };
 
 const DICTS: Record<Lang, Dict> = { en, hr };

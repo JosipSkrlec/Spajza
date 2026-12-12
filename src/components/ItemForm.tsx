@@ -4,7 +4,7 @@ import { addDays, addMonths, expiryLabel, formatDate } from '../dates';
 import { compressImage, usePhotoUrl } from '../photos';
 import { FOOD_EMOJIS, suggestEmoji } from '../emoji';
 import { UNITS, formatQuantity, parseQuantity, stepAmount, tryParseQuantity, type Unit } from '../quantity';
-import { barcodeSupported, fetchProductImage, lookupProduct } from '../barcode';
+import { fetchProductImage, lookupProduct } from '../barcode';
 import { useT } from '../i18n';
 import { Modal } from './Modal';
 import { EmojiGrid } from './EmojiGrid';
@@ -62,6 +62,7 @@ export function ItemForm({ item, categories, signedIn, photoRetryKey, onSignIn, 
   const [removePhoto, setRemovePhoto] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [productPhotoLoading, setProductPhotoLoading] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState<'save' | 'delete' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -130,9 +131,15 @@ export function ItemForm({ item, categories, signedIn, photoRetryKey, onSignIn, 
         setUnit(q.unit);
       }
       setNotice({ kind: 'ok', text: t.productFound(product.name) });
-      if (!hasPhoto) {
-        const img = await fetchProductImage(product.imageUrl);
-        if (img) await applyPhoto(img);
+      if (!hasPhoto && product.imageUrl) {
+        // The database's image server can be slow: show a spinner in the photo box meanwhile.
+        setProductPhotoLoading(true);
+        try {
+          const img = await fetchProductImage(product.imageUrl);
+          if (img) await applyPhoto(img);
+        } finally {
+          setProductPhotoLoading(false);
+        }
       }
     } catch {
       setNotice({ kind: 'error', text: t.lookupFailed });
@@ -177,29 +184,39 @@ export function ItemForm({ item, categories, signedIn, photoRetryKey, onSignIn, 
   return (
     <Modal title={item ? t.editItem : t.newItem} onClose={onClose} locked={locked}>
       <form onSubmit={submit} className="form">
-        {barcodeSupported() &&
-          (scanning ? (
-            <BarcodeScanner onDetected={(code) => void onBarcode(code)} onCancel={() => setScanning(false)} />
-          ) : (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setNotice(null);
-                setScanning(true);
-              }}
-              disabled={notice?.kind === 'busy'}
-            >
-              {t.scanBarcode}
-            </button>
-          ))}
-        {notice && <div className={`banner ${notice.kind === 'busy' ? 'warn' : notice.kind}`}>{notice.text}</div>}
+        {scanning ? (
+          <BarcodeScanner onDetected={(code) => void onBarcode(code)} onCancel={() => setScanning(false)} />
+        ) : (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setNotice(null);
+              setScanning(true);
+            }}
+            disabled={notice?.kind === 'busy' || productPhotoLoading}
+          >
+            {t.scanBarcode}
+          </button>
+        )}
+        {notice && (
+          <div className={`banner ${notice.kind === 'busy' ? 'warn' : notice.kind}`}>
+            <span>
+              {notice.kind === 'busy' && <span className="spinner" aria-hidden="true" />} {notice.text}
+            </span>
+          </div>
+        )}
 
         <div className="photo-box">
-          {shownPhoto ? (
+          {productPhotoLoading || processing ? (
+            <div className="photo-empty">
+              <span className="spinner big" aria-hidden="true" />
+              {productPhotoLoading ? t.loadingProductPhoto : t.processingPhoto}
+            </div>
+          ) : shownPhoto ? (
             <img src={shownPhoto} alt="" />
-          ) : processing || hasPhoto ? (
-            <div className="photo-empty">{processing ? t.processingPhoto : t.loadingPhoto}</div>
+          ) : hasPhoto ? (
+            <div className="photo-empty">{t.loadingPhoto}</div>
           ) : icon ? (
             <div className="photo-empty photo-emoji">{icon}</div>
           ) : (
@@ -330,7 +347,11 @@ export function ItemForm({ item, categories, signedIn, photoRetryKey, onSignIn, 
               {busy === 'delete' ? t.removing : t.usedUp}
             </button>
           )}
-          <button type="submit" className="btn primary" disabled={locked || processing || !signedIn}>
+          <button
+            type="submit"
+            className="btn primary"
+            disabled={locked || processing || productPhotoLoading || !signedIn}
+          >
             {busy === 'save' ? (photo ? t.uploadingPhoto : t.saving) : t.save}
           </button>
         </div>

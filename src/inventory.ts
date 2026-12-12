@@ -12,8 +12,14 @@ import { PHOTOS_SHEET, deletePhoto } from './photos';
  * Everything lives in ONE file, so sharing that one spreadsheet is all a partner needs.
  */
 
-/** App name, also used as the name of the folder and spreadsheet on Drive. */
-export const APP_NAME = 'Spajza';
+/** App name as shown to users (UI, page title, home-screen name, share text, emails). */
+export const APP_NAME = 'Špajza';
+
+/**
+ * Name of the folder and spreadsheet created on Drive. Deliberately without "Š": existing pantries already use it,
+ * and the Picker searches Drive by this name, so changing it would hide older pantries from "select from Drive".
+ */
+export const DRIVE_NAME = 'Spajza';
 
 /** A built-in key (fridge, freezer, pantry, other) or a custom category key (`c_<id>`). */
 export type Category = string;
@@ -125,9 +131,9 @@ async function createDriveFile(meta: Record<string, unknown>): Promise<string> {
 }
 
 export async function createInventory(): Promise<string> {
-  const rootFolderId = await createDriveFile({ name: APP_NAME, mimeType: FOLDER_MIME });
+  const rootFolderId = await createDriveFile({ name: DRIVE_NAME, mimeType: FOLDER_MIME });
   const spreadsheetId = await createDriveFile({
-    name: APP_NAME,
+    name: DRIVE_NAME,
     mimeType: 'application/vnd.google-apps.spreadsheet',
     parents: [rootFolderId],
   });

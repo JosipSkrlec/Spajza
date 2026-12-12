@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { extractSpreadsheetId } from '../config';
-import { APP_NAME, createInventory } from '../inventory';
+import { APP_NAME, DRIVE_NAME, createInventory } from '../inventory';
 import { openSharedInventory } from '../picker';
 import { LANG_SWITCH_ENABLED, LANGS, setLang, useT, getLang } from '../i18n';
 
@@ -112,7 +112,7 @@ export function JoinScreen({ spreadsheetId, email, hasOwnInventory, onJoined, on
         <div className="logo">🤝</div>
         <h1>{t.joinTitle}</h1>
         {email && <p className="muted small">{t.signedInAs(email)}</p>}
-        <p>{t.joinBody(APP_NAME)}</p>
+        <p>{t.joinBody(DRIVE_NAME)}</p>
         <button className="btn primary big" onClick={join} disabled={busy}>
           {busy ? t.joining : t.join}
         </button>
@@ -168,7 +168,7 @@ export function SetupScreen({ email, onConnected, onSignOut }: SetupProps) {
         {email && <p className="muted small">{t.signedInAs(email)}</p>}
 
         <h3>{t.newPantry}</h3>
-        <p className="muted">{t.newPantryBody(APP_NAME)}</p>
+        <p className="muted">{t.newPantryBody(DRIVE_NAME)}</p>
         <button className="btn primary big" onClick={create} disabled={busy !== null}>
           {busy === 'create' ? t.creating : t.createMine}
         </button>

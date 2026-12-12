@@ -1,6 +1,6 @@
 import { API_KEY, APP_ID } from './config';
 import { AccessError, accessToken, AuthError } from './google';
-import { APP_NAME, loadSettings } from './inventory';
+import { APP_NAME, DRIVE_NAME, loadSettings } from './inventory';
 import { getLang, tr } from './i18n';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -42,7 +42,7 @@ export async function pickSpreadsheet(fileId?: string): Promise<string | null> {
   return new Promise((resolve) => {
     const view = new g.picker.DocsView(g.picker.ViewId.SPREADSHEETS).setMode(g.picker.DocsViewMode.LIST);
     if (fileId) view.setFileIds(fileId);
-    else view.setQuery(APP_NAME);
+    else view.setQuery(DRIVE_NAME);
 
     const picker = new g.picker.PickerBuilder()
       .addView(view)
@@ -50,7 +50,7 @@ export async function pickSpreadsheet(fileId?: string): Promise<string | null> {
       .setDeveloperKey(API_KEY)
       .setAppId(APP_ID)
       .setLocale(getLang())
-      .setTitle(tr().pickerTitle(APP_NAME))
+      .setTitle(tr().pickerTitle(DRIVE_NAME)) // the file to select is named DRIVE_NAME
       .setCallback((data: any) => {
         if (data.action === g.picker.Action.PICKED) resolve(data.docs?.[0]?.id ?? null);
         else if (data.action === g.picker.Action.CANCEL) resolve(null);

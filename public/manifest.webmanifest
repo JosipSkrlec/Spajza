@@ -1,6 +1,6 @@
 {
-  "name": "Spajza",
-  "short_name": "Spajza",
+  "name": "Špajza",
+  "short_name": "Špajza",
   "description": "What groceries you have at home and when they expire",
   "start_url": "./",
   "scope": "./",

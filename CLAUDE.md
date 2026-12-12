@@ -12,7 +12,10 @@ Live: https://josipskrlec.github.io/Spajza/ · Repo: https://github.com/JosipSkr
   Never hard-code UI text in components; add a key to both dictionaries. Developer-only messages (missing env vars)
   stay English.
 - The user is not a Google Cloud expert. Explain console steps click-by-click, and say *why* each step is needed.
-- App name is **Spajza**, without "Š", everywhere (explicit user decision). Repo/package name: `spajza` / `Spajza`.
+- App name shown to users is **Špajza**, with "Š", everywhere in the app (user decision 2026-12-12, replacing the
+  earlier "no Š" rule): UI (`APP_NAME`), page title, manifest name, privacy page, share text, reminder email.
+  **Without Š on purpose:** the Drive folder/spreadsheet name (`DRIVE_NAME = 'Spajza'`, kept so existing pantries
+  and the Picker search by name keep working), the URL path `/Spajza/`, the repo and the npm package name.
 
 ## Core decisions (do not reverse without asking)
 
@@ -40,10 +43,13 @@ Live: https://josipskrlec.github.io/Spajza/ · Repo: https://github.com/JosipSkr
 | `Photos` | `A` = photo key (`p<id>`), `B..U` = base64 JPEG chunks. Photos are ~720 px, quality 0.62 (~50 KB). |
 | `Settings` | Key/value: `folderId`, `warnDays` (default 3), `categories` (JSON `[{key,label,icon}]`, custom categories, shared by the household; re-read before every change). |
 
-Barcode scanning (`src/barcode.ts`): browser `BarcodeDetector` only (Chrome on Android); the button is hidden where
-it is missing (iPhone, most desktops). A library for iPhone was deferred (user decision 2026-12-12). Lookup:
-Open Food Facts API v2, no key; only the barcode number is sent (stated in `privacy.html`). Barcodes never contain
-the expiry date. Emoji suggestions by name: `src/emoji.ts` (Croatian + English stems).
+Barcode scanning (`src/barcode.ts`) works on every device: native `BarcodeDetector` where it reads EAN/UPC (Chrome
+on Android), otherwise the `barcode-detector` ponyfill (ZXing WebAssembly), lazy-loaded on first scan. Its
+`zxing_reader.wasm` is imported with `?url` and served from our own site, not jsDelivr; `zxing-wasm` is a direct
+dependency pinned to the exact version `barcode-detector` expects (keep them in step when upgrading). Without a
+usable camera the scanner offers "photograph the barcode" (`detectInImage`). Lookup: Open Food Facts API v2, no
+key, 15 s timeout; product photo download 20 s timeout with a spinner in the photo box. Only the barcode number is
+sent (stated in `privacy.html`). Barcodes never contain the expiry date. Emoji suggestions by name: `src/emoji.ts` (Croatian + English stems).
 
 All writes use `valueInputOption=RAW`. Rows are located by ID, re-reading column A before every update/delete,
 because the partner may have changed rows.
@@ -68,7 +74,10 @@ elsewhere; default language **Croatian**; language saved in localStorage `spajza
 hidden for now** (`LANG_SWITCH_ENABLED = false`, user decision 2026-12-12: Croatian only, English kept for later).
 Flip that flag to bring the switch back; keep both dictionaries up to date meanwhile) · `src/config.ts` env vars, invite link · `src/emoji.ts` emoji lists + name→emoji suggestion · `src/quantity.ts`
 amount/unit parsing · `src/barcode.ts` scanner support + Open Food Facts lookup · `src/App.tsx` main screen ·
-`src/components/` ItemForm, ItemCard, SettingsPanel, Screens (Login/Setup/Join/MissingConfig), Modal ·
+`src/components/` ItemForm, ItemCard, SettingsPanel (collapsible `<details>` sections: invite, expiry warning,
+data), CategoryManager (opened by the "＋" chip at the end of the category row on the main screen, not from
+Settings), ScrollRow (category chip row with a hand-drawn, draggable slider underneath; phones hide real
+scrollbars), EmojiGrid, BarcodeScanner, Screens (Login/Setup/Join/MissingConfig), Modal ·
 `design/icon.svg` (app icon source: cardboard box labelled "Špajza", an explicit user choice; the Š appears only on
 the icon. It is rendered with headless Chrome to `public/icon-192/512.png`, `icon-maskable-512.png` (full-bleed,
 content scaled 0.8 into the safe zone) and `apple-touch-icon.png`. The text uses a system font (Segoe UI), so only
@@ -86,13 +95,14 @@ npm run dev:mobile   # https://<pc-ip-with-dashes>.nip.io:5174 (self-signed HTTP
 npm run build        # tsc + vite build
 ```
 
-Stack: React 19, Vite 8, TypeScript 7, `@vitejs/plugin-basic-ssl` (mobile dev only). No other runtime deps.
+Stack: React 19, Vite 8, TypeScript 7, `@vitejs/plugin-basic-ssl` (mobile dev only). Other runtime deps:
+`barcode-detector` + `zxing-wasm` (barcode scanning only, lazy-loaded).
 
 ## Environment notes
 
-- As of 2026-12-12, **Node and Git were not installed** on the user's PC (not on PATH). A portable Node was used from
-  Claude's temp scratchpad, which can disappear. Suggest `winget install OpenJS.NodeJS.LTS` / `winget install Git.Git`
-  if needed. The user pushes via GitHub Desktop or git.
+- Node is installed in `C:\Program Files\nodejs` (2026-12-12) and `npm run dev` works for the user. VS Code
+  terminals started before the install may lack it on PATH (fix: fully restart VS Code, or reload `$env:Path`).
+  Git is not installed; the user pushes via GitHub Desktop.
 - `.env.local` (git-ignored) holds the real Client ID + API key. `.env.example` must stay a blank template, because it
   is committed. Never commit the API key or print it in docs.
 - The user's PC LAN IP was `192.168.8.137` (used for the nip.io origin). It may change.
